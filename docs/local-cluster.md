@@ -46,8 +46,10 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 - Write it in clear in a scratch place, then `sops -e -i path/to/secret.sops.yaml` before `git add`.
 - Check the diff shows `ENC[...]` only. A secret ever pushed in clear is rotated, not only removed.
 - The local key and the production key are different keys, with different rules in `.sops.yaml` (production: #6).
-- Rotating a password: change it in the `*.sops.yaml` file. Redis reads it at its next start. RabbitMQ reads it at
-  its first start only: also run `rabbitmqctl change_password <user> <new password>` in its pod.
+- Rotating a password: change it in the `*.sops.yaml` file. Redis reads it at its next start. PostgreSQL and
+  RabbitMQ read it when their volume is created only (checked: CloudNativePG does not follow a change of the secret),
+  so also set it in the running service: `ALTER ROLE museflow PASSWORD '...'` with `psql -U postgres` in the
+  `museflow-db-1` pod, and `rabbitmqctl change_password museflow '...'` in `rabbitmq-0`.
 
 ## Stateful services (namespace `data`)
 
