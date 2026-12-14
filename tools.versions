@@ -1,0 +1,10 @@
+# Pinned CLI tools, installed by scripts/install-tools.sh into ~/.local/bin.
+# Columns: name  download URL  sha256 of the downloaded file  files to install from the archive ("-" = the file itself)
+# The sha256 comes from the checksums file published by each project; age publishes none, so its hash was computed
+# on first download (v1.4.0). To bump a tool: change the URL and the hash together.
+k3d      https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64                    06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  -
+kubectl  https://dl.k8s.io/release/v1.37.3/bin/linux/amd64/kubectl                                 9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c  -
+flux     https://github.com/fluxcd/flux2/releases/download/v2.10.2/flux_2.10.2_linux_amd64.tar.gz  bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544  flux
+sops     https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64         e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  -
+age      https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age/age,age/age-keygen
+helm     https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz                                         6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  linux-amd64/helm
