@@ -29,11 +29,12 @@ spec:
       labels:
         app: rabbitmq
     spec:
+      # No `fsGroup`: it would make `.erlang.cookie` group-readable, which Erlang refuses. The volume of local-path is
+      # writable by all, and RabbitMQ creates its files as 999.
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
         runAsGroup: 999
-        fsGroup: 999
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: rabbitmq
