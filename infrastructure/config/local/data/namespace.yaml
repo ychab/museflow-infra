@@ -1,4 +1,10 @@
+# `restricted`: the API server refuses a pod that runs as root or keeps privileges.
+# `prune: disabled`: Flux never deletes this namespace, even if it leaves the build, as that would delete the volumes.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: data
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled

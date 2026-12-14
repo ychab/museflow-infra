@@ -5,6 +5,9 @@ kind: Cluster
 metadata:
   name: museflow-db
   namespace: data
+  annotations:
+    # Deleting the Cluster deletes its volume: Flux never prunes it
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   instances: 1
   imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie

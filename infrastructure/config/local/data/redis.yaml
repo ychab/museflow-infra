@@ -1,5 +1,6 @@
-# One Redis, for the rate limits and locks the app shares between its processes. The password comes from a secret;
-# the append-only file keeps the data across a restart.
+# One Redis, for the rate limits and locks the app shares between its processes. The append-only file keeps the data
+# across a restart. The password is passed as config on stdin, not as an argument, so `ps` does not show it.
+# When full, `noeviction` refuses writes rather than dropping a lock.
 apiVersion: v1
 kind: Service
 metadata:
@@ -27,12 +28,24 @@ spec:
       labels:
         app: redis
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: redis
-          image: redis:8.12
+          image: redis:8.12.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           command: ["sh", "-c"]
           args:
-            - exec redis-server --appendonly yes --maxmemory 96mb --requirepass "$REDIS_PASSWORD"
+            - |
+              exec redis-server - --appendonly yes --maxmemory 96mb --maxmemory-policy noeviction <<EOF
+              requirepass $REDIS_PASSWORD
+              EOF
           ports:
             - {name: redis, containerPort: 6379}
           env:
@@ -43,7 +56,7 @@ spec:
             limits: {cpu: 200m, memory: 128Mi}
           readinessProbe:
             exec:
-              command: ["sh", "-c", "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning ping"]
+              command: ["sh", "-c", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping"]
             periodSeconds: 10
           volumeMounts:
             - {name: data, mountPath: /data}
