@@ -1,6 +1,6 @@
 # One RabbitMQ node, from the official image. `-management` adds the web UI and its HTTP API on 15672: it is a
 # ClusterIP Service with no Ingress, so it is reached with `kubectl port-forward` only.
-# To go lighter, use the image `rabbitmq:4.4` and remove the port 15672 here and in the Service.
+# To go lighter, use the image `rabbitmq:4.4.1` and remove the port 15672 here and in the Service.
 apiVersion: v1
 kind: Service
 metadata:
@@ -29,9 +29,18 @@ spec:
       labels:
         app: rabbitmq
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: rabbitmq
-          image: rabbitmq:4.4-management
+          image: rabbitmq:4.4.1-management
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           ports:
             - {name: amqp, containerPort: 5672}
             - {name: management, containerPort: 15672}
@@ -46,18 +55,14 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {cpu: 500m, memory: 512Mi}
-          # `ping` starts an Erlang VM: on a busy node it takes more than 10 s, which restarted the pod once
+          # A TCP check on the AMQP port: `rabbitmq-diagnostics ping` starts an Erlang VM at each run, which cost the pod
+          # 100 to 180m of CPU at rest and timed out under its own CPU limit
           readinessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            tcpSocket: {port: amqp}
             periodSeconds: 10
-            timeoutSeconds: 20
-            initialDelaySeconds: 20
           livenessProbe:
-            exec:
-              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            tcpSocket: {port: amqp}
             periodSeconds: 30
-            timeoutSeconds: 20
             initialDelaySeconds: 60
           volumeMounts:
             - {name: data, mountPath: /var/lib/rabbitmq}

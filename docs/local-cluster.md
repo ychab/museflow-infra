@@ -46,26 +46,38 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 - Write it in clear in a scratch place, then `sops -e -i path/to/secret.sops.yaml` before `git add`.
 - Check the diff shows `ENC[...]` only. A secret ever pushed in clear is rotated, not only removed.
 - The local key and the production key are different keys, with different rules in `.sops.yaml` (production: #6).
+- Rotating a password: change it in the `*.sops.yaml` file. Redis reads it at its next start. RabbitMQ reads it at
+  its first start only: also run `rabbitmqctl change_password <user> <new password>` in its pod.
 
 ## Stateful services (namespace `data`)
 
 | Service | How | Reached at | Volume |
 |---|---|---|---|
 | PostgreSQL 19 | CloudNativePG `Cluster`, 1 instance | `museflow-db-rw.data.svc:5432` | 5 Gi `local-path` |
-| RabbitMQ 4.4 | `StatefulSet`, official image with the management plugin | `rabbitmq.data.svc:5672` | 2 Gi `local-path` |
-| Redis 8.12 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
+| RabbitMQ 4.4.1 | `StatefulSet`, official image with the management plugin | `rabbitmq.data.svc:5672` | 2 Gi `local-path` |
+| Redis 8.12.2 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
 
 Credentials are the three `*.sops.yaml` files of `infrastructure/config/local/data/`. The services are `ClusterIP`:
-nothing is routed from outside. The RabbitMQ UI is reached with
+nothing is routed from outside. The namespace enforces the `restricted` Pod Security level (no root, no privilege),
+and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
 `kubectl --context k3d-museflow-local -n data port-forward svc/rabbitmq 15672` (user and password from its secret).
-To go lighter, use the image `rabbitmq:4.4` and drop the port 15672 (see the comment in `rabbitmq.yaml`).
+To go lighter, use the image `rabbitmq:4.4.1` and drop the port 15672 (see the comment in `rabbitmq.yaml`).
 
 Measured on the local cluster at rest: PostgreSQL about 50 Mi, RabbitMQ about 120 Mi, Redis 5 Mi, the operator 30 Mi.
 
 ## Known gaps
 
 - The workloads shipped by K3s (Traefik, metrics-server, local-path-provisioner) set no `requests` or `limits`.
-- To test a ticket branch before the merge: `flux suspend kustomization flux-system`, then patch the `GitRepository`
-  `flux-system` to the branch. To come back: patch it to `main` and `flux resume kustomization flux-system`.
+- To test a ticket branch before the merge (the `flux-system` Kustomization would undo the patch, so suspend it first):
+
+  ```sh
+  flux --context k3d-museflow-local suspend kustomization flux-system
+  kubectl --context k3d-museflow-local -n flux-system patch gitrepository flux-system --type merge \
+    -p '{"spec":{"ref":{"branch":"<branch>"}}}'
+  ```
+
+  To come back, patch it with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
+- When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:
+  `docker restart k3d-museflow-local-server-0`. The volumes persist.
 - Pulling a large image can time out inside k3d (seen with the PostgreSQL one). `docker pull <image>` then
   `k3d image import <image> -c museflow-local` loads it from the host.
