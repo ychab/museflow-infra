@@ -1,0 +1,27 @@
+# One PostgreSQL instance, run by the CloudNativePG operator (infrastructure/base/cloudnative-pg).
+# Applications reach it at museflow-db-rw.data.svc:5432; the operator creates that Service.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: museflow-db
+  namespace: data
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
+  bootstrap:
+    initdb:
+      database: museflow
+      owner: museflow
+      secret:
+        name: museflow-db-owner
+  storage:
+    storageClass: local-path
+    size: 5Gi
+  postgresql:
+    parameters:
+      # The compose sizes the pools to 15 connections for the API and 3 per worker process: 50 leaves room
+      max_connections: "50"
+      shared_buffers: 128MB
+  resources:
+    requests: {cpu: 100m, memory: 384Mi}
+    limits: {cpu: "1", memory: 768Mi}
