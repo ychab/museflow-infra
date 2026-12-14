@@ -1,0 +1,16 @@
+# OpenTofu: the state holds secrets in clear
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+
+# age private keys and decrypted secrets
+*.agekey
+keys.txt
+*.dec.yaml
+
+# Local tooling
+.env
+.idea/
+.vscode/
