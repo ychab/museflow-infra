@@ -8,7 +8,16 @@ flowchart LR
   repo -- "Flux pulls every ~1 min" --> flux
   subgraph k3d["k3d cluster (K3s in Docker)"]
     flux["Flux controllers"] -- "applies" --> cm["cert-manager + ClusterIssuer selfsigned"]
+    flux -- "applies" --> cnpg["CloudNativePG operator"]
     key[["Secret sops-age (age private key)"]] -. "decrypts *.sops.yaml" .-> flux
+    subgraph data["namespace data (ClusterIP only, no Ingress)"]
+      pg[("PostgreSQL museflow-db-rw :5432")]
+      rmq[("RabbitMQ rabbitmq :5672, UI :15672")]
+      redis[("Redis redis :6379")]
+    end
+    cnpg -- "runs" --> pg
+    flux -- "applies" --> rmq
+    flux -- "applies" --> redis
   end
   agekey[/"~/.config/sops/age/keys.txt (never in git)"/] -- "make sops-key" --> key
 ```
@@ -38,7 +47,25 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 - Check the diff shows `ENC[...]` only. A secret ever pushed in clear is rotated, not only removed.
 - The local key and the production key are different keys, with different rules in `.sops.yaml` (production: #6).
 
+## Stateful services (namespace `data`)
+
+| Service | How | Reached at | Volume |
+|---|---|---|---|
+| PostgreSQL 19 | CloudNativePG `Cluster`, 1 instance | `museflow-db-rw.data.svc:5432` | 5 Gi `local-path` |
+| RabbitMQ 4.4 | `StatefulSet`, official image with the management plugin | `rabbitmq.data.svc:5672` | 2 Gi `local-path` |
+| Redis 8.12 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
+
+Credentials are the three `*.sops.yaml` files of `infrastructure/config/local/data/`. The services are `ClusterIP`:
+nothing is routed from outside. The RabbitMQ UI is reached with
+`kubectl --context k3d-museflow-local -n data port-forward svc/rabbitmq 15672` (user and password from its secret).
+To go lighter, use the image `rabbitmq:4.4` and drop the port 15672 (see the comment in `rabbitmq.yaml`).
+
+Measured on the local cluster at rest: PostgreSQL about 50 Mi, RabbitMQ about 120 Mi, Redis 5 Mi, the operator 30 Mi.
+
 ## Known gaps
 
 - The workloads shipped by K3s (Traefik, metrics-server, local-path-provisioner) set no `requests` or `limits`.
-- Flux tracks the ticket branch during development. After the merge, run the bootstrap again with `--branch=main`.
+- To test a ticket branch before the merge: `flux suspend kustomization flux-system`, then patch the `GitRepository`
+  `flux-system` to the branch. To come back: patch it to `main` and `flux resume kustomization flux-system`.
+- Pulling a large image can time out inside k3d (seen with the PostgreSQL one). `docker pull <image>` then
+  `k3d image import <image> -c museflow-local` loads it from the host.

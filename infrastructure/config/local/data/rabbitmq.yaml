@@ -46,17 +46,18 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {cpu: 500m, memory: 512Mi}
+          # `ping` starts an Erlang VM: on a busy node it takes more than 10 s, which restarted the pod once
           readinessProbe:
             exec:
               command: ["rabbitmq-diagnostics", "-q", "ping"]
             periodSeconds: 10
-            timeoutSeconds: 10
+            timeoutSeconds: 20
             initialDelaySeconds: 20
           livenessProbe:
             exec:
               command: ["rabbitmq-diagnostics", "-q", "ping"]
             periodSeconds: 30
-            timeoutSeconds: 10
+            timeoutSeconds: 20
             initialDelaySeconds: 60
           volumeMounts:
             - {name: data, mountPath: /var/lib/rabbitmq}
