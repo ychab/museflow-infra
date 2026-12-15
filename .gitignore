@@ -14,3 +14,7 @@ keys.txt
 .env
 .idea/
 .vscode/
+
+# Claude Code: what is personal to a machine
+.claude/settings.local.json
+.claude/worktrees/
