@@ -24,7 +24,7 @@ flowchart LR
 
 ## From an empty machine to the cluster
 
-Requirements: Docker, `make`, `curl`, `git`, and `~/.local/bin` in your `PATH`.
+Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md)), and `~/.local/bin` in your `PATH`.
 
 1. `make tools` installs the pinned CLIs (`tools.versions`: URL and sha256 for each; a mismatch stops the install).
 2. Create the age key, and **store a copy outside the machine** (a password manager) before using it:

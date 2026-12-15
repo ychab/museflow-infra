@@ -5,7 +5,9 @@
 # blocks.
 #
 # Accepted risk: a guard against forgetting, not against bypassing. The marker is a file the agent writes, and a PR
-# opened another way (`gh api`, the web) is not seen.
+# opened another way (`gh api`, the web) is not seen. Nor are the rarer forms of the command: `gh -R <repo> pr create`,
+# one after `then` or `do`, a quoted value with a space in a leading variable. After a `cd` in the same command, the HEAD
+# checked is still the one of the session's directory.
 set -uo pipefail
 
 block() {
