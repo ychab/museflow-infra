@@ -45,25 +45,27 @@ shell() {
 
 # Every `*.sops.yaml` is encrypted, each of its values included, and no Secret lives in another file
 sops_encrypted() {
-    local file failed=0
+    local files file failed=0
+    files=$(git ls-files '*.sops.yaml' '*.sops.yml' ':!.sops.yaml') || return 1
     while IFS= read -r file; do
+        [[ -n $file ]] || continue
         if ! sops filestatus "$file" | jq -e .encrypted >/dev/null; then
             echo "$file: not encrypted by SOPS"
             failed=1
         # `filestatus` reads the metadata only: a value added by hand, in clear, would pass. SOPS encrypts the comments
         # (`#ENC[`) and leaves an empty value as it is
-        elif ! awk '/^[^ #]/ { secret = /^(data|stringData):/; if (secret && !/: *$/) bad = 1 }
+        elif ! awk '/^[^ #]/ { secret = /^["]?(data|stringData)["]? *:/; if (secret && !/: *$/) bad = 1 }
                     secret && /^ / && !/^ +([^ :]+: (ENC\[|""$)|#ENC\[)/ { bad = 1 }
                     END { exit bad }' "$file"; then
             echo "$file: a value under data or stringData is in clear"
             failed=1
         fi
-    done < <(git ls-files '*.sops.yaml' '*.sops.yml' ':!.sops.yaml')
+    done <<<"$files"
 
-    # An indented `kind: Secret` may be a mere reference (`valuesFrom`): `stringData` gives away a nested Secret
-    if git grep -lE "^kind: *[\"']?Secret[\"']? *(#|$)|^[ -]*(stringData|secretGenerator):" \
+    # An indented `kind: Secret` may be a mere reference (`valuesFrom`), so a List, which could hide one, is refused
+    if git grep -lE "^[\"']?kind[\"']? *: *[\"']?(Secret|List)[\"']? *(#|$)|^[ -]*(stringData|secretGenerator):" \
         -- '*.yaml' '*.yml' ':!*.sops.yaml' ':!*.sops.yml'; then
-        echo "^ a Secret outside a *.sops.yaml file"
+        echo "^ a Secret outside a *.sops.yaml file, or a List, which could hide one"
         failed=1
     fi
     return $failed
@@ -79,32 +81,36 @@ leaks() {
 # lists. Skipped: Secrets, whose `sops` block is in no schema (Flux removes it), and the CRDs shipped by Flux. The
 # cluster gate checks both.
 manifests() {
-    local dir
+    local dirs dir entrypoints
     check() {
         kubeconform -strict -summary -kubernetes-version "$k8s_version" -skip Secret,CustomResourceDefinition \
             -schema-location default \
             -schema-location "$crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" "$@"
     }
 
+    dirs=$(git ls-files '*kustomization.yaml' | xargs -n1 dirname) || return 1
     while IFS= read -r dir; do
         echo "== $dir"
         kubectl kustomize "$dir" >"$logs/build.yaml" || return 1
         check "$logs/build.yaml" || return 1
-    done < <(git ls-files '*kustomization.yaml' | xargs -n1 dirname)
+    done <<<"$dirs"
 
     echo "== clusters"
-    git ls-files ':(glob)clusters/*/*.yaml' | xargs -r printf '%s\n' >"$logs/entrypoints"
+    git ls-files ':(glob)clusters/*/*.yaml' >"$logs/entrypoints" || return 1
     mapfile -t entrypoints <"$logs/entrypoints"
     check "${entrypoints[@]}"
 }
 
 # What Flux would apply, submitted to the local cluster as a dry-run: the CRDs and the admission webhooks answer. A
-# difference (exit code 1) is the change under review; only an error (above 1) fails.
+# difference (exit code 1) is the change under review; an error fails: above 1, or 1 with a line in `✗` (wrong usage).
 cluster() {
-    flux --context k3d-museflow-local diff kustomization flux-system --path clusters/local \
-        --recursive --local-sources GitRepository/flux-system/flux-system=. --progress-bar=false
-    local code=$?
-    [[ $code -le 1 ]] && return 0
+    local output code
+    output=$(flux --context k3d-museflow-local diff kustomization flux-system --path clusters/local \
+        --recursive --local-sources GitRepository/flux-system/flux-system=. --progress-bar=false 2>&1)
+    code=$?
+    echo "$output"
+    [[ $code -eq 0 ]] && return 0
+    [[ $code -eq 1 ]] && ! grep -q '^✗' <<<"$output" && return 0
     echo "Is the cluster up (make cluster-up)? A resource whose namespace or CRD is new in this change needs the branch"
     echo "applied on the cluster first: see Known gaps in docs/local-cluster.md."
     return "$code"

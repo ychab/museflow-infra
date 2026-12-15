@@ -21,7 +21,7 @@ while IFS= read -r file; do
         "") ;;
         # Agents and skills are prose that runs: tools, commands, checklists
         .claude/*.md) docs+=" $file" rest+=" $file" ;;
-        docs/* | *.md) docs+=" $file" ;;
+        *.md) docs+=" $file" ;;
         *) rest+=" $file" ;;
     esac
 done < <(sort -u <<<"$files")

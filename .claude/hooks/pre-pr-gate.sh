@@ -6,8 +6,9 @@
 #
 # Accepted risk: a guard against forgetting, not against bypassing. The marker is a file the agent writes, and a PR
 # opened another way (`gh api`, the web) is not seen. Nor are the rarer forms of the command: `gh -R <repo> pr create`,
-# one after `then` or `do`, a quoted value with a space in a leading variable. After a `cd` in the same command, the HEAD
-# checked is still the one of the session's directory.
+# `command gh`, one after `then` or `do`, a quoted value with a space in a leading variable. After a `cd` in the same
+# command, the HEAD checked is still the one of the session's directory. Quotes are not parsed: a quoted mention that
+# starts a line or follows a `(` is blocked by mistake, on the safe side.
 set -uo pipefail
 
 block() {
@@ -21,6 +22,8 @@ input=$(cat)
 trap 'block "the pre-PR gate failed at line $LINENO; fix the hook or run /pre-pr"' ERR
 
 command=$(jq -r '.tool_input.command // empty' <<<"$input")
+# A command continued on the next line is one command
+command=${command//$'\\\n'/ }
 
 # A command that opens a PR, not a mention of one in an echo, a grep or a commit message. Backticks are not split on:
 # in a message or a page they quote the command far more often than they run it

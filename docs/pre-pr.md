@@ -7,7 +7,7 @@ the reviewers are subagents that start cold, without the context of the author.
 flowchart TD
   change([Change committed]) --> gates["gates.sh: local checks, stop at the first failure"]
   gates --> route["route.sh: changed files → reviewers"]
-  route -- "docs/ and *.md" --> docs["docs-reviewer"]
+  route -- "*.md" --> docs["docs-reviewer"]
   route -- "everything else, and the .md of .claude/" --> manifest["manifest-reviewer"]
   route -- "everything else, and the .md of .claude/" --> security["security-reviewer"]
   docs & manifest & security --> fixes["one report, fixes, gates again"]
@@ -22,7 +22,7 @@ flowchart TD
 |---|---|
 | `committed` | Nothing is left uncommitted, and the branch has a commit: the gates check the one the PR opens from |
 | `shell` | `shellcheck` on every script |
-| `sops` | Every value of a `*.sops.yaml` is encrypted, and no Secret lives in another file |
+| `sops` | Every value of a `*.sops.yaml` is encrypted, and no Secret lives in another file, nor a `List`, which could hide one |
 | `leaks` | `gitleaks` on the commits of the branch, as a secret removed later stays in the public history |
 | `manifests` | Every kustomization builds and matches its schemas, custom resources included (`kubeconform`), except Secrets and CRDs, left to `cluster` |
 | `cluster` | The local k3d cluster accepts what Flux would apply (`flux diff`, a dry-run that changes nothing) |
@@ -38,8 +38,11 @@ the local cluster does, as described in [Local cluster](local-cluster.md#known-g
 
 They live in `.claude/agents/`, each with its model pinned to Opus: a missed leak costs more than the extra tokens. They are
 read-only by instruction: the edit tools are denied, but they keep Bash, to read the diff. The routing is a rule on the
-paths, so a change to `docs/` alone calls `docs-reviewer` and nothing else. The agents and the skills go to all three:
+paths, so a change to pages alone calls `docs-reviewer` and nothing else. The agents and the skills go to all three:
 they are prose, but they set tools and run commands.
+
+The base of the PR is `main`. For a branch cut from an integration branch, name it once, in the setting `gh` reads too:
+`git config branch.<branch>.gh-merge-base <base>`.
 
 The hook (`.claude/hooks/pre-pr-gate.sh`) guards against forgetting, not against bypassing: a PR opened from the web is
 not seen.
