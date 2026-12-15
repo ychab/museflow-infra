@@ -30,10 +30,11 @@ run it again, until `ALL GATES PASSED`. Two failures are not fixed by a new comm
 
 ## 2. The reviews, in parallel
 
-Launch every reviewer listed above in **one message**, one Agent call each (`subagent_type` = the reviewer's name), so
-that they run at the same time. Each one starts cold, without this conversation: its prompt gives
+Run `.claude/skills/pre-pr/scripts/route.sh` again: a fix for a gate may have touched new files, and this list replaces
+the one above. Launch every reviewer it lists in **one message**, one Agent call each (`subagent_type` = the reviewer's
+name), so that they run at the same time. Each one starts cold, without this conversation: its prompt gives
 
-- the base of the PR and its files, as listed above;
+- the base of the PR and its files, as `route.sh` lists them;
 - the issue number, and what the change sets out to do in two sentences: the reviewer checks the files against the
   intent, never takes the intent for the result.
 

@@ -31,11 +31,12 @@ gate() {
     exit 1
 }
 
-# The gates check a commit, the one the PR opens from
+# The gates check a commit, the one the PR opens from. Without any since the base, `leaks` would pass on nothing
 committed() {
     local changes
     changes=$(git status --porcelain) || return 1
     [[ -z $changes ]] || { echo "commit these changes first:"; echo "$changes"; return 1; }
+    [[ $(git rev-list --count "$base..HEAD") -gt 0 ]] || { echo "no commit since $base"; return 1; }
 }
 
 shell() {
@@ -49,24 +50,29 @@ sops_encrypted() {
         if ! sops filestatus "$file" | jq -e .encrypted >/dev/null; then
             echo "$file: not encrypted by SOPS"
             failed=1
-        # `filestatus` reads the metadata only: a value added by hand, in clear, would pass
-        elif ! awk '/^[^ #]/ { secret = /^(data|stringData):/ } secret && /^ / && !/^ +[^ :]+: ENC\[/ { bad = 1 }
+        # `filestatus` reads the metadata only: a value added by hand, in clear, would pass. SOPS encrypts the comments
+        # (`#ENC[`) and leaves an empty value as it is
+        elif ! awk '/^[^ #]/ { secret = /^(data|stringData):/; if (secret && !/: *$/) bad = 1 }
+                    secret && /^ / && !/^ +([^ :]+: (ENC\[|""$)|#ENC\[)/ { bad = 1 }
                     END { exit bad }' "$file"; then
             echo "$file: a value under data or stringData is in clear"
             failed=1
         fi
     done < <(git ls-files '*.sops.yaml' '*.sops.yml' ':!.sops.yaml')
 
-    if git grep -lE '^kind: *"?Secret"?' -- '*.yaml' '*.yml' ':!*.sops.yaml' ':!*.sops.yml'; then
+    # An indented `kind: Secret` may be a mere reference (`valuesFrom`): `stringData` gives away a nested Secret
+    if git grep -lE "^kind: *[\"']?Secret[\"']? *(#|$)|^[ -]*(stringData|secretGenerator):" \
+        -- '*.yaml' '*.yml' ':!*.sops.yaml' ':!*.sops.yml'; then
         echo "^ a Secret outside a *.sops.yaml file"
         failed=1
     fi
     return $failed
 }
 
-# The commits, not only the final files: a secret added then removed stays in the public history
+# The commits, not only the final files: a secret added then removed stays in the public history. `-m` shows the diff
+# of the merge commits too
 leaks() {
-    gitleaks git --no-banner --redact --verbose --log-opts="$base..HEAD" .
+    gitleaks git --no-banner --redact --verbose --log-opts="-m $base..HEAD" .
 }
 
 # Builds each kustomization and checks it against the schemas, plus the Flux entry points, which no kustomization
