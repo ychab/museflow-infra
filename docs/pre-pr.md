@@ -1,0 +1,42 @@
+# Before a PR: the gates and the reviewers
+
+`/pre-pr`, a Claude Code skill, takes a finished change to an open PR. The gates are free and local; the reviewers are
+subagents that start cold, without the context of the author.
+
+```mermaid
+flowchart TD
+  change([Change committed]) --> gates["gates.sh: local checks, stop at the first failure"]
+  gates --> route["route.sh: changed files → reviewers"]
+  route -- "docs/ and *.md" --> docs["docs-reviewer"]
+  route -- "everything else" --> manifest["manifest-reviewer"]
+  route -- "everything else" --> security["security-reviewer"]
+  docs & manifest & security --> fixes["one report, fixes, gates again"]
+  fixes --> marker["HEAD marked as validated"]
+  marker --> pr["gh pr create"]
+  hook{{"hook: refuses a PR from any other HEAD"}} -.-> pr
+```
+
+## The gates
+
+| Gate | What it checks |
+|---|---|
+| `committed` | Nothing is left uncommitted: the gates check the commit the PR opens from |
+| `shell` | `shellcheck` on every script |
+| `sops` | Every value of a `*.sops.yaml` is encrypted, and no Secret lives in another file |
+| `leaks` | `gitleaks` on the commits of the branch, as a secret removed later stays in the public history |
+| `manifests` | Every kustomization builds and matches its schemas, custom resources included (`kubeconform`) |
+| `cluster` | The local k3d cluster accepts what Flux would apply (`flux diff`, a dry-run that changes nothing) |
+
+Run them alone with `.claude/skills/pre-pr/scripts/gates.sh`. The `cluster` gate fails when the cluster is down, rather
+than being skipped.
+
+A dry-run starts no pod: it shows neither a crash nor a pod refused by the Pod Security level. Applying the branch on
+the local cluster does, as described in [Local cluster](local-cluster.md#known-gaps).
+
+## The reviewers
+
+They live in `.claude/agents/`, read-only, each with its model pinned to Opus: a missed leak costs more than the extra
+tokens. The routing is a rule on the paths, so a change to `docs/` alone calls `docs-reviewer` and nothing else.
+
+The hook (`.claude/hooks/pre-pr-gate.sh`) guards against forgetting, not against bypassing: a PR opened from the web is
+not seen.
