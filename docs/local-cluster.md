@@ -24,7 +24,7 @@ flowchart LR
 
 ## From an empty machine to the cluster
 
-Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md)), and `~/.local/bin` in your `PATH`.
+Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md) and a [restore](backup.md#restore)), and `~/.local/bin` in your `PATH`.
 
 1. `make tools` installs the pinned CLIs (`tools.versions`: URL and sha256 for each; a mismatch stops the install).
 2. Create the age key, and **store a copy outside the machine** (a password manager) before using it:
@@ -59,12 +59,14 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 | RabbitMQ 4.4.1 | `StatefulSet`, official image with the management plugin | `rabbitmq.data.svc:5672` | 2 Gi `local-path` |
 | Redis 8.12.2 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
 
-Credentials are the `*.sops.yaml` files of `infrastructure/config/local/data/`. The CronJob that dumps
-PostgreSQL to R2 is suspended here, started by hand to test it: see [Backup and restore](backup.md). The services are `ClusterIP`:
+Credentials are the `*.sops.yaml` files of `infrastructure/config/local/data/`. The services are `ClusterIP`:
 nothing is routed from outside. The namespace enforces the `restricted` Pod Security level (no root, no privilege),
 and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
 `kubectl --context k3d-museflow-local -n data port-forward svc/rabbitmq 15672` (user and password from its secret).
 To go lighter, use the image `rabbitmq:4.4.1` and drop the port 15672 (see the comment in `rabbitmq.yaml`).
+
+The CronJob that dumps PostgreSQL to R2 is suspended here, started by hand to test it: see
+[Backup and restore](backup.md).
 
 Measured on the local cluster at rest: PostgreSQL about 50 Mi, RabbitMQ about 120 Mi, Redis 5 Mi, the operator 30 Mi.
 
