@@ -1,6 +1,7 @@
 # Backup and restore of PostgreSQL
 
-One dump a day goes to Cloudflare R2, and three are kept: the data can go back three days at most.
+In production (still to come), one dump a day goes to Cloudflare R2 and three are kept: the data can go back three
+days at most. On the local cluster the CronJob is suspended: it runs only when started by hand, to test it.
 
 ```mermaid
 flowchart LR
@@ -17,10 +18,15 @@ flowchart LR
   the dates. No lifecycle rule: it counts days, so it would delete the last good dump of a job that keeps failing.
 - **A bad dump is never uploaded.** A failed `pg_dump`, a truncated file or a database without tables fails the job and
   leaves the bucket as it was. Tables without rows are not detected.
-- **A failure is a failed job**, shown by `kubectl -n data get jobs`. The alert waits for ychab/museflow#470.
-- **On the local cluster the CronJob is suspended**: it runs only when started by hand.
+- **A failure is a failed job**, shown by `k get jobs`. The alert waits for ychab/museflow#470.
+- **Accepted risk:** the token of the cluster can overwrite or delete the dumps, so whoever takes over the cluster can
+  destroy the database and its backups together. A bucket lock would prevent it, but also refuse a second run in a day.
 
-The manifest is `infrastructure/config/local/data/backup.yaml`.
+The manifest is `infrastructure/config/local/data/backup.yaml`. The commands of this page use this shortcut:
+
+```sh
+alias k='kubectl --context k3d-museflow-local -n data'
+```
 
 ## Set up R2 for a cluster
 
@@ -37,7 +43,6 @@ one would overwrite each other's dumps.
 ## Run a backup now
 
 ```sh
-alias k='kubectl --context k3d-museflow-local -n data'
 k create job db-backup-manual --from=cronjob/db-backup
 k wait --for=condition=Complete job/db-backup-manual --timeout=120s
 k logs job/db-backup-manual -c upload
@@ -46,30 +51,45 @@ k delete job db-backup-manual
 
 ## Restore
 
-The dump goes into a new database, checked before it replaces the current one.
+The dump goes into a new database, checked before it replaces the current one. It is streamed from R2 to PostgreSQL:
+no copy of the users' data stays on your machine.
 
-1. Download it. The job `r2-shell` is the CronJob without its dump: rclone, with the token already set.
+1. Where the CronJob is active, stop it: a daily dump of damaged data would replace the good ones. Flux is suspended
+   first, as it would undo the change.
 
    ```sh
-   k create job r2-shell --from=cronjob/db-backup --dry-run=client -o json \
-     | jq 'del(.spec.template.spec.initContainers) | .spec.template.spec.containers[0].args = ["sleep 1800"]' \
-     | k create -f -
-   k wait --for=condition=Ready pod -l job-name=r2-shell --timeout=60s
-   k exec job/r2-shell -- sh -c 'rclone lsl "r2:$BUCKET/backups"'      # pick one by its date
-   k exec job/r2-shell -- sh -c 'rclone cat "r2:$BUCKET/backups/museflow-2.dump"' > museflow.dump
-   k delete job r2-shell
+   flux --context k3d-museflow-local suspend kustomization infrastructure-config
+   k patch cronjob db-backup -p '{"spec":{"suspend":true}}'
    ```
 
-2. Restore it beside the current database.
+2. Start `restore-shell`: the two containers of the CronJob, idle for 30 minutes, with rclone and the R2 token in
+   `upload`, and the PostgreSQL tools and the `museflow` user in `dump`.
+
+   ```sh
+   k create job restore-shell --from=cronjob/db-backup --dry-run=client -o json \
+     | jq '.spec.template.spec |= (.containers += .initContainers | del(.initContainers) | .containers[].args = ["sleep 1800"])' \
+     | k create -f -
+   k wait --for=create --for=condition=Ready pod -l job-name=restore-shell --timeout=60s
+   k exec job/restore-shell -c upload -- sh -c 'rclone lsl "r2:$BUCKET/backups"'
+   ```
+
+3. Pick a dump by its date, here `museflow-2.dump`, and restore it beside the current database. `museflow` is not a
+   superuser, so a forged dump can't run commands on the server.
 
    ```sh
    k exec museflow-db-1 -c postgres -- createdb -U postgres -O museflow museflow_restore
-   k exec -i museflow-db-1 -c postgres -- \
-     pg_restore -U postgres --exit-on-error --single-transaction -d museflow_restore < museflow.dump
+   k exec job/restore-shell -c upload -- sh -c 'rclone cat "r2:$BUCKET/backups/museflow-2.dump"' \
+     | k exec -i job/restore-shell -c dump -- pg_restore --exit-on-error --single-transaction -d museflow_restore
    ```
 
-3. Check it: the tables and their rows, with `psql -U postgres -d museflow_restore` in the same pod.
-4. Stop the app, which must hold no connection, then swap the two databases.
+4. Check the tables and their rows, then close the shell.
+
+   ```sh
+   k exec job/restore-shell -c dump -- psql -d museflow_restore -c 'SELECT count(*) FROM museflow_user'
+   k delete job restore-shell
+   ```
+
+5. Stop the app, which must hold no connection, then swap the two databases.
 
    ```sh
    k exec museflow-db-1 -c postgres -- psql -U postgres -v ON_ERROR_STOP=1 \
@@ -77,9 +97,15 @@ The dump goes into a new database, checked before it replaces the current one.
      -c 'ALTER DATABASE museflow_restore RENAME TO museflow'
    ```
 
-5. Start the app. Once it works, drop the old database (`dropdb -U postgres museflow_old`) and delete `museflow.dump`
-   from your machine: it holds the users' data.
+6. Start the app. Once it works, drop the old database, and start the CronJob again where it was active (not on the
+   local cluster).
 
-Run on the local cluster on 2026-12-16 from a dump downloaded from R2, with fictional data: schema and rows identical,
-`alembic check` clean, and the API of the published image logs a user in and reads their data. To be run again with the
-deployed app (#4).
+   ```sh
+   k exec museflow-db-1 -c postgres -- dropdb -U postgres museflow_old
+   k patch cronjob db-backup -p '{"spec":{"suspend":false}}'   # production only
+   flux --context k3d-museflow-local resume kustomization infrastructure-config
+   ```
+
+Run on the local cluster on 2026-12-16 from a dump in R2, with fictional data: schema and rows identical, `alembic
+check` clean, and the API of the published image logs a user in and reads their data. To be run again with the deployed
+app (#4).
