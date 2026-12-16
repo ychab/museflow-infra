@@ -59,7 +59,8 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 | RabbitMQ 4.4.1 | `StatefulSet`, official image with the management plugin | `rabbitmq.data.svc:5672` | 2 Gi `local-path` |
 | Redis 8.12.2 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
 
-Credentials are the three `*.sops.yaml` files of `infrastructure/config/local/data/`. The services are `ClusterIP`:
+Credentials are the `*.sops.yaml` files of `infrastructure/config/local/data/`. PostgreSQL is dumped to R2 by a
+CronJob: see [Backup and restore](backup.md). The services are `ClusterIP`:
 nothing is routed from outside. The namespace enforces the `restricted` Pod Security level (no root, no privilege),
 and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
 `kubectl --context k3d-museflow-local -n data port-forward svc/rabbitmq 15672` (user and password from its secret).

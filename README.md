@@ -22,7 +22,7 @@ repository holds is what runs.
 | Cluster | K3s single node, Traefik ingress, cert-manager + Let's Encrypt |
 | GitOps | Flux, driven from the command line |
 | Secrets | SOPS + age: committed encrypted, decrypted in the cluster only |
-| Data | PostgreSQL (CloudNativePG), RabbitMQ, Redis on local volumes; daily `pg_dump` to Cloudflare R2, three kept |
+| Data | PostgreSQL (CloudNativePG), RabbitMQ, Redis on local volumes; daily `pg_dump` to Cloudflare R2, three kept ([how to restore](docs/backup.md)) |
 | Files | Cloudflare R2 (S3 API) for the uploaded archives |
 | Observability | Grafana Cloud free tier, through an in-cluster OpenTelemetry Collector |
 | Web client | Cloudflare Pages, on its own subdomain |
