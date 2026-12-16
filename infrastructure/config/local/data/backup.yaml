@@ -14,11 +14,10 @@ spec:
   concurrencyPolicy: Forbid
   # A node down at 03:00 still gets its backup if it is back within six hours
   startingDeadlineSeconds: 21600
-  successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      backoffLimit: 2
+      # The default retries, about 10 minutes of them: PostgreSQL may still be starting after the node comes back
       activeDeadlineSeconds: 1800
       template:
         spec:
