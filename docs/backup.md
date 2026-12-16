@@ -22,10 +22,12 @@ flowchart LR
 - **Accepted risk:** the token of the cluster can overwrite or delete the dumps, so whoever takes over the cluster can
   destroy the database and its backups together. A bucket lock would prevent it, but also refuse a second run in a day.
 
-The manifest is `infrastructure/config/local/data/backup.yaml`. The commands of this page use this shortcut:
+The manifest is `infrastructure/config/local/data/backup.yaml`. The commands of this page use these
+shortcuts; for production, change `CTX`:
 
 ```sh
-alias k='kubectl --context k3d-museflow-local -n data'
+CTX=k3d-museflow-local
+alias k='kubectl --context "$CTX" -n data'
 ```
 
 ## Set up R2 for a cluster
@@ -52,13 +54,13 @@ k delete job db-backup-manual
 ## Restore
 
 The dump goes into a new database, checked before it replaces the current one. It is streamed from R2 to PostgreSQL:
-no copy of the users' data stays on your machine.
+no copy of the users' data stays on your machine, which needs `jq`.
 
-1. Where the CronJob is active, stop it: a daily dump of damaged data would replace the good ones. Flux is suspended
-   first, as it would undo the change.
+1. Production only: stop the CronJob, as a daily dump of damaged data, or of a rebuilt database whose tables are still
+   empty, would replace the good ones. Flux is suspended first, as it would undo the change.
 
    ```sh
-   flux --context k3d-museflow-local suspend kustomization infrastructure-config
+   flux --context "$CTX" suspend kustomization infrastructure-config
    k patch cronjob db-backup -p '{"spec":{"suspend":true}}'
    ```
 
@@ -97,13 +99,17 @@ no copy of the users' data stays on your machine.
      -c 'ALTER DATABASE museflow_restore RENAME TO museflow'
    ```
 
-6. Start the app. Once it works, drop the old database, and start the CronJob again where it was active (not on the
-   local cluster).
+6. Start the app. Once it works, drop the old database.
 
    ```sh
    k exec museflow-db-1 -c postgres -- dropdb -U postgres museflow_old
-   k patch cronjob db-backup -p '{"spec":{"suspend":false}}'   # production only
-   flux --context k3d-museflow-local resume kustomization infrastructure-config
+   ```
+
+7. Production only: start the CronJob again. On the local cluster it stays suspended.
+
+   ```sh
+   k patch cronjob db-backup -p '{"spec":{"suspend":false}}'
+   flux --context "$CTX" resume kustomization infrastructure-config
    ```
 
 Run on the local cluster on 2026-12-16 from a dump in R2, with fictional data: schema and rows identical, `alembic
