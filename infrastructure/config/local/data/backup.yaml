@@ -1,0 +1,95 @@
+# The daily backup of PostgreSQL to R2: three files at most, museflow-1.dump to museflow-3.dump, each replaced every
+# three days. No lifecycle rule: it counts days, so a job failing for a few days would see it delete the last good dump.
+# `upload` starts only if `dump` succeeds, so a failure leaves the bucket as it was. How to restore: docs/backup.md.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+  namespace: data
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Etc/UTC
+  # Local only: nothing to back up here, the job is started by hand to test it (docs/backup.md)
+  suspend: true
+  concurrencyPolicy: Forbid
+  # A node down at 03:00 still gets its backup if it is back within six hours
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # 26 is the postgres user of the PostgreSQL image; rclone runs as any user
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 26
+            seccompProfile: {type: RuntimeDefault}
+          initContainers:
+            - name: dump
+              # The image of the server (postgres.yaml), bumped with it: pg_dump refuses a server newer than itself
+              image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  pg_dump --format=custom --file=/backup/museflow.dump
+                  # Read it all back: a truncated file fails here
+                  pg_restore --file=/dev/null /backup/museflow.dump
+                  # pg_dump succeeds on a database without tables, which would replace the good dumps
+                  pg_restore --list /backup/museflow.dump > /backup/contents
+                  grep -q 'TABLE DATA' /backup/contents || { echo "no table in the dump" >&2; exit 1; }
+                  ls -l /backup/museflow.dump
+              env:
+                - {name: PGHOST, value: museflow-db-rw}
+                - {name: PGDATABASE, value: museflow}
+                - name: PGUSER
+                  valueFrom: {secretKeyRef: {name: museflow-db-owner, key: username}}
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: museflow-db-owner, key: password}}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 500m, memory: 256Mi}
+              volumeMounts:
+                - {name: backup, mountPath: /backup}
+          containers:
+            - name: upload
+              image: rclone/rclone:1.76.1
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  # The number of the day since 1970, modulo 3: 1, 2, 3, 1...
+                  slot=$(( $(date +%s) / 86400 % 3 + 1 ))
+                  rclone copyto -v /backup/museflow.dump "r2:$BUCKET/backups/museflow-$slot.dump"
+              env:
+                - {name: BUCKET, value: museflow-backups-local}
+                # rclone reads the remote `r2` from these variables, with no config file
+                - {name: RCLONE_CONFIG, value: /dev/null}
+                - {name: RCLONE_CONFIG_R2_TYPE, value: s3}
+                - {name: RCLONE_CONFIG_R2_PROVIDER, value: Cloudflare}
+                # The token is limited to the objects of one bucket: it may not check the bucket itself
+                - {name: RCLONE_CONFIG_R2_NO_CHECK_BUCKET, value: "true"}
+                - name: RCLONE_CONFIG_R2_ENDPOINT
+                  valueFrom: {secretKeyRef: {name: r2-backup, key: endpoint}}
+                - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+                  valueFrom: {secretKeyRef: {name: r2-backup, key: access_key_id}}
+                - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+                  valueFrom: {secretKeyRef: {name: r2-backup, key: secret_access_key}}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 500m, memory: 256Mi}
+              volumeMounts:
+                - {name: backup, mountPath: /backup, readOnly: true}
+          volumes:
+            - name: backup
+              emptyDir: {sizeLimit: 2Gi}

@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - postgres.yaml
+  - backup.yaml
   - rabbitmq.yaml
   - redis.yaml
   - museflow-db-owner.sops.yaml
