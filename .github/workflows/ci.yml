@@ -1,0 +1,35 @@
+name: CI
+
+# The gates of /pre-pr without the cluster one, on what reaches GitHub without them: the commits of Flux on `main`, a PR
+# opened from the web. It warns and blocks nothing: see docs/pre-pr.md. No secret here: anyone can open a PR.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The secret scan reads every commit since the base
+          fetch-depth: 0
+          persist-credentials: false
+
+      # First in the PATH: the runner ships its own kubectl, helm and shellcheck, in other versions
+      - name: Install the pinned tools
+        run: |
+          make tools
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run the gates
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: .claude/skills/pre-pr/scripts/gates.sh --ci "$BASE"

@@ -34,6 +34,20 @@ Run them alone with `.claude/skills/pre-pr/scripts/gates.sh`. They need the tool
 A dry-run starts no pod: it shows neither a crash nor a pod refused by the Pod Security level. Applying the branch on
 the local cluster does, as described in [Local cluster](local-cluster.md#known-gaps).
 
+## In the CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same script on every PR and every push to `main`, for what skips
+`/pre-pr`: the commits of Flux, a PR opened from the web. It runs `gates.sh --ci <base>`, a mode refused outside GitHub
+Actions, where the base is the one of the PR, or the commit `main` was at before the push.
+
+- The `cluster` gate does not run: it would need a cluster, and the age key on GitHub. A green check says nothing of
+  what the cluster accepts.
+- The check warns and blocks nothing: required on `main`, it would refuse the commits of Flux. GitHub emails a failure
+  to whoever pushed; for Flux, that is the owner of its deploy key.
+- It comes after the push: a secret it finds is already public, so it is rotated, not only removed.
+- Each push is checked on its own: a green check does not mean the red one before it was fixed.
+- `manifests` downloads its schemas: if the log shows a network error, run the job again.
+
 ## The reviewers
 
 They live in `.claude/agents/`, each with its model pinned to Opus: a missed leak costs more than the extra tokens. They are
