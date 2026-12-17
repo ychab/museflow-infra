@@ -18,7 +18,15 @@ flowchart LR
     cnpg -- "runs" --> pg
     flux -- "applies" --> rmq
     flux -- "applies" --> redis
+    subgraph app["namespace museflow"]
+      api["app (API)"]
+      workers["worker-batch, worker-interactive, relay, beat"]
+    end
+    flux -- "Helm release" --> app
+    app -- "5432, 5672, 6379" --> data
   end
+  client([curl]) -- "api.museflow.localhost:8080, through Traefik" --> api
+  app -- "uploads" --> r2[("R2 bucket museflow-uploads-local")]
   agekey[/"~/.config/sops/age/keys.txt (never in git)"/] -- "make sops-key" --> key
 ```
 
@@ -51,6 +59,10 @@ From then on, a commit on the tracked branch is applied within about a minute (u
   RabbitMQ read it when their volume is created only (checked: CloudNativePG does not follow a change of the secret),
   so also set it in the running service: `ALTER ROLE museflow PASSWORD '...'` with `psql -U postgres` in the
   `museflow-db-1` pod, and `rabbitmqctl change_password museflow '...'` in `rabbitmq-0`.
+- These passwords are also in `apps/local/museflow-app.sops.yaml`, as a pod reads no Secret of another namespace:
+  change both files.
+- A pod reads its Secret when it starts: after a change of `museflow-app`, run
+  `kubectl --context k3d-museflow-local -n museflow rollout restart deployment`.
 
 ## Stateful services (namespace `data`)
 
@@ -61,8 +73,8 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 | Redis 8.12.2 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
 
 Credentials are the `*.sops.yaml` files of `infrastructure/config/local/data/`. The services are `ClusterIP`:
-nothing is routed from outside. The namespace enforces the `restricted` Pod Security level (no root, no privilege),
-and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
+nothing is routed from outside, and a `NetworkPolicy` lets only the `museflow` namespace in. The namespace enforces the
+`restricted` Pod Security level (no root, no privilege), and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
 `kubectl --context k3d-museflow-local -n data port-forward svc/rabbitmq 15672` (user and password from its secret).
 To go lighter, use the image `rabbitmq:4.4.1` and drop the port 15672 (see the comment in `rabbitmq.yaml`).
 
@@ -70,6 +82,45 @@ The CronJob that dumps PostgreSQL to R2 is suspended here, started by hand to te
 [Backup and restore](backup.md).
 
 Measured on the local cluster at rest: PostgreSQL about 50 Mi, RabbitMQ about 120 Mi, Redis 5 Mi, the operator 30 Mi.
+
+## MuseFlow (namespace `museflow`)
+
+```mermaid
+flowchart LR
+  commit([Commit]) --> flux["Flux: helm upgrade"] --> job["Job migration: alembic upgrade head"]
+  job -- "succeeded" --> pods["the new pods replace the old ones"]
+  job -- "failed" --> stop["the old pods keep running, tried again every 2 min"]
+```
+
+The chart is `apps/museflow/`, one template per process; `apps/local/helmrelease.yaml` sets the image and the settings of
+this cluster. The API answers at `http://api.museflow.localhost:8080`.
+
+```sh
+alias m='kubectl --context k3d-museflow-local -n museflow'
+m get pods
+m logs job/migration
+m logs deploy/worker-batch -f
+m exec -it deploy/app -- museflow users create --email you@example.com   # no email is sent here: no registration
+```
+
+- **No paid call**: the OpenRouter and Spotify keys of this cluster are dummies. A history import needs neither.
+- **The schema**: until ychab/museflow#510, a new schema replaces the only revision, and the migration fails on a database
+  made by the previous one. Empty it, and the next try of Flux creates it again. **It deletes all the data of MuseFlow**:
+
+  ```sh
+  kubectl --context k3d-museflow-local -n data exec museflow-db-1 -c postgres -- psql -U postgres -d museflow \
+    --single-transaction -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public AUTHORIZATION pg_database_owner' \
+    -c 'GRANT USAGE ON SCHEMA public TO PUBLIC'
+  ```
+
+- **The uploads** wait for their import in the R2 bucket `museflow-uploads-local`, apart from the backups: the app lists
+  the whole bucket, and a lifecycle rule deletes what is older than 3 days. How to create it:
+  [the docs of MuseFlow](https://github.com/ychab/museflow/blob/main/docs/technical/api-and-workers.md#on-a-bucket-in-production).
+- **The `/tmp` of `worker-batch`** is sized for two archives at once (`values.yaml`). A killed import leaves its files
+  there; past the size, Kubernetes replaces the pod, and RabbitMQ delivers the import again.
+
+Measured on the local cluster at rest: the API about 130 Mi, each worker 220 Mi, the relay and beat 110 Mi. Two imports of
+1 GB at once, 218,000 plays each: 2 GB in `/tmp`, 810 Mi for the worker, 440 Mi for PostgreSQL.
 
 ## Workloads shipped by K3s (namespace `kube-system`)
 
@@ -93,6 +144,8 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
 
 ## Known gaps
 
+- An import of over a million plays (eight years of music without a pause) exhausts the memory of `worker-batch`
+  and of PostgreSQL, which restart.
 - The Helm install jobs of K3s (`helm-install-*`) set limits larger than the 8 GB production node (32 CPU, 32 GB). They
   last under a minute, at an install or an upgrade; left as they are.
 - To test a ticket branch before the merge (the `flux-system` Kustomization would undo the patch, so suspend it first):
@@ -105,6 +158,8 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
 
   A reconciliation already running at the suspend can still undo the patch: check the branch with
   `flux --context k3d-museflow-local get sources git`, and patch again if it is back to `main`.
+
+  A change in `clusters/local/` is not applied meanwhile: `kubectl apply -f` the file.
 
   Once the test is over, patch the `GitRepository` with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
 - When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:
