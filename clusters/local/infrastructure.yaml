@@ -29,6 +29,9 @@ spec:
   interval: 10m
   path: ./infrastructure/config/local
   prune: true
+  # PostgreSQL, RabbitMQ and Redis are up before the apps start
+  wait: true
+  timeout: 5m
   sourceRef:
     kind: GitRepository
     name: flux-system
