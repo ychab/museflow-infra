@@ -143,10 +143,12 @@ m exec -it deploy/app -- museflow users create --email you@example.com   # no em
   [the docs of MuseFlow](https://github.com/ychab/museflow/blob/main/docs/technical/api-and-workers.md#on-a-bucket-in-production).
 - **The `/tmp` of `worker-batch`** is sized for two archives at once (`values.yaml`). A killed import leaves its files
   there; past the size, Kubernetes replaces the pod, and RabbitMQ delivers the import again.
+- **An import over 500,000 plays and skips** is refused (`archive_invalid`): the default of
+  `MUSEFLOW_HISTORY_IMPORT_MAX_ENTRIES`.
 
 Measured on the local cluster at rest: the API about 130 Mi, each worker 220 Mi, the relay and beat 110 Mi. Two imports of
-1 GB at once, 218,000 plays each, every one of a different track (main-706-de0dd08): 2 GB in `/tmp`, 990 Mi for the
-worker, 340 Mi for PostgreSQL. Over 500,000 plays and skips, an import is refused (`archive_invalid`).
+1 GB at once, 218,000 plays each, every one of a different track, with the image `main-706-de0dd08`: 2 GB in `/tmp`,
+990 Mi for `worker-batch`, 340 Mi for PostgreSQL.
 
 ### New images
 
