@@ -1,0 +1,47 @@
+# This cluster follows the builds of `main` of MuseFlow: Flux writes the newest tag in helmrelease.yaml, and commits it.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: museflow
+  namespace: museflow
+spec:
+  image: ghcr.io/ychab/museflow
+  interval: 5m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: museflow
+  namespace: museflow
+spec:
+  imageRepositoryRef:
+    name: museflow
+  # main-<run>-<sha>: the highest run number of the CI is the newest build
+  filterTags:
+    pattern: '^main-(?P<run>[0-9]+)-[0-9a-f]+$'
+    extract: $run
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: museflow
+  namespace: museflow
+spec:
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  git:
+    # No branch here: it commits to the one the GitRepository follows, so a test of a branch never writes on `main`
+    commit:
+      author:
+        name: Flux
+        email: flux@example.com
+      messageTemplate: |
+        chore: deploy {{ range .Changed.Changes }}{{ .NewValue }} (was {{ .OldValue }}) {{ end }}on the local cluster
+  update:
+    path: ./apps/local
