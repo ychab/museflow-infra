@@ -12,7 +12,7 @@ tools: ## Install the pinned CLI tools in ~/.local/bin
 
 cluster-up: ## Create the local k3d cluster (ingress on localhost:8080 and :8443)
 	k3d cluster create $(CLUSTER) --image $(K3S_IMAGE) --wait \
-		-p "8080:80@loadbalancer" -p "8443:443@loadbalancer"
+		-p "127.0.0.1:8080:80@loadbalancer" -p "127.0.0.1:8443:443@loadbalancer"
 
 sops-key: ## Give the cluster the age private key (never committed)
 	$(KUBECTL) create namespace flux-system --dry-run=client -o yaml | $(KUBECTL) apply -f -

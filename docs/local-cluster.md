@@ -73,8 +73,8 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 | Redis 8.12.2 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
 
 Credentials are the `*.sops.yaml` files of `infrastructure/config/local/data/`. The services are `ClusterIP`:
-nothing is routed from outside, and a `NetworkPolicy` lets only the `museflow` namespace in. The namespace enforces the
-`restricted` Pod Security level (no root, no privilege), and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
+nothing is routed from outside, and a `NetworkPolicy` lets in only the `museflow` namespace, and the
+PostgreSQL operator. The namespace enforces the `restricted` Pod Security level (no root, no privilege), and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
 `kubectl --context k3d-museflow-local -n data port-forward svc/rabbitmq 15672` (user and password from its secret).
 To go lighter, use the image `rabbitmq:4.4.1` and drop the port 15672 (see the comment in `rabbitmq.yaml`).
 
@@ -144,6 +144,8 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
 
 ## Known gaps
 
+- The API sees one address for every client, as the load balancer in front of Traefik replaces it: its rate limits per
+  address are shared by all. To be solved on the real server (#6, #8).
 - An import of over a million plays (eight years of music without a pause) exhausts the memory of `worker-batch`
   and of PostgreSQL, which restart.
 - The Helm install jobs of K3s (`helm-install-*`) set limits larger than the 8 GB production node (32 CPU, 32 GB). They
@@ -159,7 +161,8 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
   A reconciliation already running at the suspend can still undo the patch: check the branch with
   `flux --context k3d-museflow-local get sources git`, and patch again if it is back to `main`.
 
-  A change in `clusters/local/` is not applied meanwhile: `kubectl apply -f` the file.
+  A change in `clusters/local/` is not applied meanwhile: do it with
+  `kubectl --context k3d-museflow-local apply -f clusters/local/<file>.yaml`.
 
   Once the test is over, patch the `GitRepository` with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
 - When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:

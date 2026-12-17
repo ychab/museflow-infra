@@ -16,6 +16,8 @@ spec:
       limits:
         cpu: 500m
         memory: 256Mi
+        # The request bodies it holds on its disk: 3 archives of 100 MB at once (apps/museflow/templates/ingress.yaml)
+        ephemeral-storage: 1Gi
     # The time to receive a whole request, its body included: the default of 60 s would cut a 100 MB upload below 13 Mbit/s
     ports:
       web:

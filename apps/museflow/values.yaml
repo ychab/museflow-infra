@@ -26,7 +26,8 @@ settings:
 # rollout runs two of them), 3 per worker process, 2 for the relay, 1 for the migration, 3 reserved.
 
 app:
-  # The uploads are written there while they are received: 5 archives of 100 MB at once
+  # The uploads are written there, then read whole in memory: 3 archives of 100 MB at once, the cap of ingress.yaml, must
+  # fit in both `tmpSizeLimit` and the memory limit
   tmpSizeLimit: 512Mi
   resources:
     requests: {cpu: 100m, memory: 256Mi}
