@@ -91,17 +91,24 @@ no copy of the users' data stays on your machine, which needs `jq`.
    k delete job restore-shell
    ```
 
-5. Stop the app, which must hold no connection, then swap the two databases.
+5. Stop the app, which must hold no connection, then swap the two databases. Its release is suspended first, as an
+   upgrade would start it again.
 
    ```sh
+   flux --context "$CTX" suspend helmrelease museflow -n museflow
+   kubectl --context "$CTX" -n museflow scale deployment --all --replicas=0
+   kubectl --context "$CTX" -n museflow wait --for=delete pod --timeout=150s \
+     -l 'app in (app, worker-batch, worker-interactive, relay, beat)'
    k exec museflow-db-1 -c postgres -- psql -U postgres -v ON_ERROR_STOP=1 \
      -c 'ALTER DATABASE museflow RENAME TO museflow_old' \
      -c 'ALTER DATABASE museflow_restore RENAME TO museflow'
    ```
 
-6. Start the app. Once it works, drop the old database.
+6. Start the app: the resumed release also brings the schema up to date. Once it works, drop the old database.
 
    ```sh
+   kubectl --context "$CTX" -n museflow scale deployment --all --replicas=1
+   flux --context "$CTX" resume helmrelease museflow -n museflow
    k exec museflow-db-1 -c postgres -- dropdb -U postgres museflow_old
    ```
 
@@ -113,5 +120,5 @@ no copy of the users' data stays on your machine, which needs `jq`.
    ```
 
 Run on the local cluster on 2026-12-16 from a dump in R2, with fictional data: schema and rows identical, `alembic
-check` clean, and the API of the published image logs a user in and reads their data. To be run again with the deployed
-app (#4).
+check` clean, and the API of the published image logs a user in and reads their data. Steps 5 and 6 were run again with
+the deployed app on 2026-12-17, from a dump made in place.

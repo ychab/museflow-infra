@@ -51,12 +51,12 @@ workerInteractive:
 
 relay:
   resources:
-    requests: {cpu: 25m, memory: 160Mi}
+    requests: {cpu: 25m, memory: 128Mi}
     limits: {cpu: 500m, memory: 256Mi}
 
 beat:
   resources:
-    requests: {cpu: 10m, memory: 160Mi}
+    requests: {cpu: 10m, memory: 128Mi}
     limits: {cpu: 500m, memory: 256Mi}
 
 migration:
