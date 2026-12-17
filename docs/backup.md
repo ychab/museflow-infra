@@ -104,11 +104,17 @@ no copy of the users' data stays on your machine, which needs `jq`.
      -c 'ALTER DATABASE museflow_restore RENAME TO museflow'
    ```
 
-6. Start the app: the resumed release also brings the schema up to date. Once it works, drop the old database.
+6. Start the app. Resuming its release changes nothing by itself: forcing an upgrade runs the migration, which brings an
+   older dump to the current schema, then starts the pods.
 
    ```sh
-   kubectl --context "$CTX" -n museflow scale deployment --all --replicas=1
    flux --context "$CTX" resume helmrelease museflow -n museflow
+   flux --context "$CTX" reconcile helmrelease museflow -n museflow --force
+   ```
+
+   Once you have checked that the app works, and only then, drop the old database: it is the way back.
+
+   ```sh
    k exec museflow-db-1 -c postgres -- dropdb -U postgres museflow_old
    ```
 

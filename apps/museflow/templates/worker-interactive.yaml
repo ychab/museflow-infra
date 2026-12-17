@@ -35,7 +35,8 @@ spec:
             - {name: DATABASE_MAX_OVERFLOW, value: "1"}
           resources:
             {{- toYaml .Values.workerInteractive.resources | nindent 12 }}
-          # Every 2 minutes only: each ping starts a Python process that loads the app (1.4 s of CPU, 124 Mi)
+          # Every 2 minutes only: each ping starts a Python process that loads the app (1.4 s of CPU, 124 Mi).
+          # Accepted: the ping goes through RabbitMQ, so a broker down for over 6 minutes restarts the worker for nothing
           livenessProbe:
             exec:
               command:
