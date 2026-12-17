@@ -2,12 +2,25 @@
 # The deterministic gates before a PR, in order, stopping at the first failure. They read only: the cluster gate is a
 # server-side dry-run on the local k3d cluster. Each gate logs to .git/pre-pr/<gate>.log; a failure prints the end of
 # its log.
+#
+# `--ci <base>` is for GitHub Actions only (.github/workflows/ci.yml): no `cluster` gate, as no cluster is there, and
+# the base comes from the event, as the checkout is a detached HEAD. Refused elsewhere: before a PR, every gate runs.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 logs="$(git rev-parse --git-dir)/pre-pr"
 mkdir -p "$logs"
-base=$(.claude/scripts/base.sh) || exit 1
+
+ci=false
+case ${1-} in
+    "") base=$(.claude/scripts/base.sh) || exit 1 ;;
+    --ci)
+        [[ ${GITHUB_ACTIONS-} == true ]] || { echo "gates.sh: --ci is for GitHub Actions only" >&2; exit 1; }
+        ci=true
+        base=${2:?the commit before the change}
+        ;;
+    *) echo "gates.sh: unknown argument $1" >&2; exit 1 ;;
+esac
 
 # The schemas of the custom resources (Flux, CloudNativePG, cert-manager), pinned to a commit
 crds=https://raw.githubusercontent.com/datreeio/CRDs-catalog/d2e317b7e8745be8edec578f8fab731be1a4a345
@@ -136,6 +149,10 @@ gate shell shell
 gate sops sops_encrypted
 gate leaks leaks
 gate manifests manifests
+if [[ $ci == true ]]; then
+    echo "CI GATES PASSED (cluster not run)"
+    exit 0
+fi
 gate cluster cluster
 
 echo "ALL GATES PASSED"
