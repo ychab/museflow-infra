@@ -60,7 +60,10 @@ flowchart LR
   token -. "expired or deleted: the key stops working" .-> key
 ```
 
-The key writes to the whole repository: GitHub can't limit it to a path. To replace it (token expired, or lost and
+The key writes to the whole repository: GitHub can't limit it to a path. Whoever takes over this cluster can thus change
+`main`: accepted while `clusters/prod` is empty, to settle before production follows this repository (#6).
+
+To replace the key (token expired, or lost and
 deleted), create a token, delete the Secret, then run the command of `make bootstrap` with `BRANCH=main`:
 
 ```sh
@@ -156,11 +159,13 @@ flowchart LR
 ```
 
 `apps/local/image-automation.yaml` holds the three resources. `flux --context k3d-museflow-local get images all -A`
-shows the tag chosen and the last commit. Production will follow the release tags instead (#6).
+shows the tag chosen and the state of the automation; `git log --author=Flux -- apps/local/helmrelease.yaml`, its
+commits. A build replaced by a newer one before Flux reads the registry is never deployed. Production will follow the release tags instead (#6).
 
 - **Pull before you push**: Flux commits to `main` too.
-- **To go back to an older image**, suspend the automation first, or it writes the newest tag again:
-  `flux --context k3d-museflow-local -n museflow suspend image update museflow`, then `resume` in its place.
+- **To go back to an older image**, suspend the automation, or it writes the newest tag again:
+  `flux --context k3d-museflow-local -n museflow suspend image update museflow`. Then commit the older tag on `main`. Once
+  a fixed build is published, run the same command with `resume`: nothing else ends the suspension.
 - **An image with a new schema** fails its migration and the old pods keep running: see "The schema" above.
 
 ## Workloads shipped by K3s (namespace `kube-system`)
@@ -205,8 +210,8 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
   A change in `clusters/local/` is not applied meanwhile: do it with
   `kubectl --context k3d-museflow-local apply -f clusters/local/<file>.yaml`.
 
-  The image automation follows the same branch: it may commit a new tag there. Suspend it if it gets in the way
-  ([New images](#new-images)).
+  The image automation follows the same branch: it may commit a new tag there. Suspend it if it gets in the way,
+  and resume it after the test ([New images](#new-images)).
 
   Once the test is over, patch the `GitRepository` with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
 - When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:
