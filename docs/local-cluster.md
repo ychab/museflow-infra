@@ -35,10 +35,11 @@ Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md) an
 5. `make bootstrap` prints the Flux bootstrap command. It uses a GitHub fine-grained token limited to this repository
    (`Contents` and `Administration`, read and write), so you run it yourself after `export GITHUB_TOKEN=...`.
 6. `make status` shows Flux and the pods. Every Kustomization should be `Ready`.
+7. Recreate the pods K3s started before Flux, for their [limits](#workloads-shipped-by-k3s-namespace-kube-system).
 
 From then on, a commit on the tracked branch is applied within about a minute (up to ten for a drift fix).
 
-`make cluster-down` deletes the cluster. Repeating steps 3 to 5 rebuilds it from git alone.
+`make cluster-down` deletes the cluster. Repeating steps 3 to 7 rebuilds it from git alone.
 
 ## Working with secrets
 
@@ -70,9 +71,28 @@ The CronJob that dumps PostgreSQL to R2 is suspended here, started by hand to te
 
 Measured on the local cluster at rest: PostgreSQL about 50 Mi, RabbitMQ about 120 Mi, Redis 5 Mi, the operator 30 Mi.
 
+## Workloads shipped by K3s (namespace `kube-system`)
+
+K3s installs them itself; `infrastructure/base/kube-system/` only adds the `requests` and `limits` they lack:
+
+- Traefik: a `HelmChartConfig`, the values K3s merges into its bundled chart.
+- local-path-provisioner, svclb and metrics-server: K3s has no setting for them, so a `LimitRange` gives its defaults to
+  every container of the namespace that sets none. No default CPU limit: it would also throttle CoreDNS.
+
+A `LimitRange` applies when a pod is created. On a new cluster these pods start before Flux brings it, so recreate them
+once after the bootstrap:
+
+```sh
+kubectl --context k3d-museflow-local -n kube-system rollout restart deployment local-path-provisioner metrics-server
+kubectl --context k3d-museflow-local -n kube-system delete pod -l svccontroller.k3s.cattle.io/svcname=traefik
+```
+
+metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
+
 ## Known gaps
 
-- The workloads shipped by K3s (Traefik, metrics-server, local-path-provisioner) set no `requests` or `limits`.
+- The Helm install jobs of K3s (`helm-install-*`) set limits larger than the node (32 CPU, 32 GB). They last a few
+  seconds, at an install or an upgrade; left as they are.
 - To test a ticket branch before the merge (the `flux-system` Kustomization would undo the patch, so suspend it first):
 
   ```sh
@@ -80,6 +100,9 @@ Measured on the local cluster at rest: PostgreSQL about 50 Mi, RabbitMQ about 12
   kubectl --context k3d-museflow-local -n flux-system patch gitrepository flux-system --type merge \
     -p '{"spec":{"ref":{"branch":"<branch>"}}}'
   ```
+
+  A reconciliation already running at the suspend can still undo the patch: check the branch with
+  `flux --context k3d-museflow-local get sources git`, and patch again if it is back to `main`.
 
   To come back, patch it with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
 - When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:
