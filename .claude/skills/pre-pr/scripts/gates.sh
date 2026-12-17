@@ -77,11 +77,11 @@ leaks() {
     gitleaks git --no-banner --redact --verbose --log-opts="-m $base..HEAD" .
 }
 
-# Builds each kustomization and checks it against the schemas, plus the Flux entry points, which no kustomization
+# Builds each kustomization and each chart, and checks them against the schemas, plus the Flux entry points, which no kustomization
 # lists. Skipped: Secrets, whose `sops` block is in no schema (Flux removes it), and the CRDs shipped by Flux. The
 # cluster gate checks both.
 manifests() {
-    local dirs dir entrypoints
+    local dirs dir release chart entrypoints
     check() {
         kubeconform -strict -summary -kubernetes-version "$k8s_version" -skip Secret,CustomResourceDefinition \
             -schema-location default \
@@ -94,6 +94,21 @@ manifests() {
         kubectl kustomize "$dir" >"$logs/build.yaml" || return 1
         check "$logs/build.yaml" || return 1
     done <<<"$dirs"
+
+    # The charts of this repository, with the values of each release: a HelmRelease hides what its chart renders.
+    # `kubectl patch --local` only turns the YAML into JSON, without a cluster
+    git ls-files ':(glob)apps/*/helmrelease.yaml' >"$logs/releases" || return 1
+    while IFS= read -r release; do
+        [[ -n $release ]] || continue
+        echo "== $release"
+        kubectl patch --local --type merge -p '{}' -f "$release" -o json >"$logs/release.json" || return 1
+        jq .spec.values "$logs/release.json" >"$logs/values.json" || return 1
+        chart=$(jq -r .spec.chart.spec.chart "$logs/release.json") || return 1
+        helm lint --strict --quiet "$chart" -f "$logs/values.json" || return 1
+        helm template "$(jq -r .metadata.name "$logs/release.json")" "$chart" -f "$logs/values.json" \
+            -n "$(jq -r .metadata.namespace "$logs/release.json")" >"$logs/build.yaml" || return 1
+        check "$logs/build.yaml" || return 1
+    done <"$logs/releases"
 
     echo "== clusters"
     git ls-files ':(glob)clusters/*/*.yaml' >"$logs/entrypoints" || return 1
