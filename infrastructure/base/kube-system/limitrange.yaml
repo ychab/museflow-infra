@@ -1,6 +1,5 @@
 # The defaults of the containers K3s ships without `requests` or `limits` (local-path-provisioner, svclb, the limit of
-# metrics-server, its Helm install jobs): K3s gives no setting for them. Applied when a pod is created, never to a
-# running one.
+# metrics-server): K3s gives no setting for them. Applied when a pod is created, never to a running one.
 apiVersion: v1
 kind: LimitRange
 metadata:
@@ -12,6 +11,6 @@ spec:
       defaultRequest:
         cpu: 10m
         memory: 32Mi
-      # No CPU limit: it would also throttle CoreDNS, which sets none. The memory is sized for the Helm install jobs
+      # No CPU limit: it would also throttle CoreDNS, which sets none
       default:
-        memory: 256Mi
+        memory: 128Mi
