@@ -31,7 +31,7 @@ app:
   tmpSizeLimit: 512Mi
   resources:
     requests: {cpu: 100m, memory: 256Mi}
-    limits: {cpu: "1", memory: 512Mi}
+    limits: {cpu: "1", memory: 768Mi}
 
 workerBatch:
   # These three go together. Each task may extract an archive of `extractedTotalMaxSizeMb` in /tmp, so `tmpSizeLimit`
