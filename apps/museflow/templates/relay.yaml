@@ -1,0 +1,34 @@
+# Publishes the jobs the API commits to RabbitMQ. Never two at once, which would publish the same jobs.
+# No probe: it answers nothing, and exits when it fails.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: relay
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app: relay
+  template:
+    metadata:
+      labels:
+        app: relay
+      annotations:
+        {{- include "museflow.settingsChecksum" . | nindent 8 }}
+    spec:
+      {{- include "museflow.podSettings" . | nindent 6 }}
+      containers:
+        - name: relay
+          image: {{ include "museflow.image" . }}
+          command: [museflow-relay]
+          securityContext:
+            {{- include "museflow.containerSecurityContext" . | nindent 12 }}
+          envFrom:
+            {{- include "museflow.envFrom" . | nindent 12 }}
+          env:
+            # One connection for its rounds, plus the one it listens on, out of the pool
+            - {name: DATABASE_POOL_SIZE, value: "1"}
+            - {name: DATABASE_MAX_OVERFLOW, value: "0"}
+          resources:
+            {{- toYaml .Values.relay.resources | nindent 12 }}

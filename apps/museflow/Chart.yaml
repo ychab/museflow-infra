@@ -1,0 +1,6 @@
+apiVersion: v2
+name: museflow
+description: The processes of MuseFlow (API, workers, relay, beat) and the migration of its database
+type: application
+# Never bumped: Flux deploys each commit of this repository (`reconcileStrategy: Revision`)
+version: 0.1.0

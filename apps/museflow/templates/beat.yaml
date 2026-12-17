@@ -1,0 +1,36 @@
+# Sends the periodic tasks, the sweep of the jobs. Never two at once, which would send each round twice.
+# No probe: it answers nothing, and exits when it fails.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beat
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app: beat
+  template:
+    metadata:
+      labels:
+        app: beat
+      annotations:
+        {{- include "museflow.settingsChecksum" . | nindent 8 }}
+    spec:
+      {{- include "museflow.podSettings" . | nindent 6 }}
+      containers:
+        - name: beat
+          image: {{ include "museflow.image" . }}
+          command: [celery, --app, museflow.infrastructure.entrypoints.worker.main, beat, --schedule, /tmp/celerybeat-schedule]
+          securityContext:
+            {{- include "museflow.containerSecurityContext" . | nindent 12 }}
+          envFrom:
+            {{- include "museflow.envFrom" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.beat.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # Its schedule, a few KB, lost with the pod: each task is then sent once at start
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}

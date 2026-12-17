@@ -1,0 +1,38 @@
+# Runs before anything else of the release is created or changed: no new pod starts on an old schema. If it fails, the
+# upgrade stops there and the pods of the previous version keep running, so a migration must suit both versions.
+# The Job stays after its run, for its logs, until the next one replaces it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migration
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  # Below the timeout of the HelmRelease (5 minutes), so that no migration goes on once Helm gave up on it
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels:
+        app: migration
+    spec:
+      {{- include "museflow.podSettings" . | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: migration
+          image: {{ include "museflow.image" . }}
+          command: [alembic, upgrade, head]
+          securityContext:
+            {{- include "museflow.containerSecurityContext" . | nindent 12 }}
+          # Not from the ConfigMap: a hook runs before it exists, or while it still holds the previous settings
+          env:
+            - {name: DATABASE_HOST, value: {{ .Values.settings.DATABASE_HOST | quote }}}
+            - {name: DATABASE_PORT, value: {{ .Values.settings.DATABASE_PORT | quote }}}
+            - {name: DATABASE_PATH, value: {{ .Values.settings.DATABASE_PATH | quote }}}
+            - name: DATABASE_USER
+              valueFrom: {secretKeyRef: {name: {{ .Values.secretName }}, key: DATABASE_USER}}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secretName }}, key: DATABASE_PASSWORD}}
+          resources:
+            {{- toYaml .Values.migration.resources | nindent 12 }}
