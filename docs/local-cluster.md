@@ -76,8 +76,8 @@ Measured on the local cluster at rest: PostgreSQL about 50 Mi, RabbitMQ about 12
 K3s installs them itself; `infrastructure/base/kube-system/` only adds the `requests` and `limits` they lack:
 
 - Traefik: a `HelmChartConfig`, the values K3s merges into its bundled chart.
-- local-path-provisioner, svclb and metrics-server: K3s has no setting for them, so a `LimitRange` gives its defaults to
-  every container of the namespace that sets none. No default CPU limit: it would also throttle CoreDNS.
+- local-path-provisioner, svclb and metrics-server: K3s has no setting for them, so a `LimitRange` gives its defaults
+  for whatever a container of the namespace does not set (for metrics-server, its memory limit only). No default CPU limit: it would also throttle CoreDNS.
 
 A `LimitRange` applies when a pod is created. On a new cluster these pods start before Flux brings it, so recreate them
 once after the bootstrap:
@@ -87,12 +87,14 @@ kubectl --context k3d-museflow-local -n kube-system rollout restart deployment l
 kubectl --context k3d-museflow-local -n kube-system delete pod -l svccontroller.k3s.cattle.io/svcname=traefik
 ```
 
+The same restart is needed once in production, with its own context.
+
 metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
 
 ## Known gaps
 
-- The Helm install jobs of K3s (`helm-install-*`) set limits larger than the node (32 CPU, 32 GB). They last a few
-  seconds, at an install or an upgrade; left as they are.
+- The Helm install jobs of K3s (`helm-install-*`) set limits larger than the 8 GB production node (32 CPU, 32 GB). They
+  last under a minute, at an install or an upgrade; left as they are.
 - To test a ticket branch before the merge (the `flux-system` Kustomization would undo the patch, so suspend it first):
 
   ```sh
@@ -104,7 +106,7 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
   A reconciliation already running at the suspend can still undo the patch: check the branch with
   `flux --context k3d-museflow-local get sources git`, and patch again if it is back to `main`.
 
-  To come back, patch it with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
+  Once the test is over, patch the `GitRepository` with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
 - When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:
   `docker restart k3d-museflow-local-server-0`. The volumes persist.
 - Pulling a large image can time out inside k3d (seen with the PostgreSQL one). `docker pull <image>` then

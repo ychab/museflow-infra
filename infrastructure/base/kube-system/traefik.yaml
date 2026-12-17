@@ -5,6 +5,9 @@ metadata:
   name: traefik
   namespace: kube-system
 spec:
+  # The value K3s sets on its chart. Left out, the default `reinstall` replaces it: a failed upgrade would uninstall
+  # Traefik, and cut the ingress
+  failurePolicy: retry
   valuesContent: |-
     resources:
       requests:
