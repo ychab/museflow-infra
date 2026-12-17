@@ -1,0 +1,55 @@
+# The long jobs no one watches: history import, taste profile build
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-batch
+spec:
+  replicas: 1
+  # The old pod leaves first: two at once, next to two of the API, would need more connections than PostgreSQL allows
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app: worker-batch
+  template:
+    metadata:
+      labels:
+        app: worker-batch
+      annotations:
+        {{- include "museflow.settingsChecksum" . | nindent 8 }}
+    spec:
+      {{- include "museflow.podSettings" . | nindent 6 }}
+      # A stopped worker ends its running tasks. One killed past this delay loses nothing: RabbitMQ delivers it again
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: worker
+          image: {{ include "museflow.image" . }}
+          command: [celery, --app, museflow.infrastructure.entrypoints.worker.main, worker, --queues, museflow.batch]
+          securityContext:
+            {{- include "museflow.containerSecurityContext" . | nindent 12 }}
+          envFrom:
+            {{- include "museflow.envFrom" . | nindent 12 }}
+          env:
+            - {name: MUSEFLOW_WORKER_CONCURRENCY, value: {{ .Values.workerBatch.concurrency | quote }}}
+            - {name: MUSEFLOW_HISTORY_EXTRACTED_TOTAL_MAX_SIZE_MB, value: {{ .Values.workerBatch.extractedTotalMaxSizeMb | quote }}}
+            # 3 connections per process: the use case, a provider token refresh, a spare
+            - {name: DATABASE_POOL_SIZE, value: "2"}
+            - {name: DATABASE_MAX_OVERFLOW, value: "1"}
+          resources:
+            {{- toYaml .Values.workerBatch.resources | nindent 12 }}
+          # Every 2 minutes only: each ping starts a Python process that loads the app (1.4 s of CPU, 124 Mi)
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - exec celery --app museflow.infrastructure.entrypoints.worker.main inspect ping --destination "celery@$HOSTNAME" --timeout 10
+            initialDelaySeconds: 60
+            periodSeconds: 120
+            timeoutSeconds: 30
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # Where the archives are extracted. On disk, never `medium: Memory`, which would count as memory of the pod. A
+        # killed import leaves its files there until the pod is replaced.
+        - name: tmp
+          emptyDir: {sizeLimit: {{ .Values.workerBatch.tmpSizeLimit }}}

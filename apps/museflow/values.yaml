@@ -1,0 +1,65 @@
+# What every cluster shares. The HelmRelease of a cluster (apps/<env>) sets what is empty here.
+
+image:
+  repository: ghcr.io/ychab/museflow
+  tag: ""
+
+# The host name of the API
+host: ""
+
+# The Secret holding the passwords and keys, created apart (apps/<env>/museflow-app.sops.yaml). Its keys are the names of
+# the environment variables.
+secretName: museflow-app
+
+# The settings that are no secret, for every process, under the names of the app (.env.example of ychab/museflow)
+settings:
+  DATABASE_HOST: museflow-db-rw.data.svc
+  DATABASE_PORT: "5432"
+  DATABASE_PATH: museflow
+  BROKER_HOST: rabbitmq.data.svc
+  BROKER_PORT: "5672"
+  REDIS_HOST: redis.data.svc
+  REDIS_PORT: "6379"
+  MUSEFLOW_FILE_STORAGE: s3
+
+# The connections to PostgreSQL, 50 at most (infrastructure/config/<env>/data/postgres.yaml): 15 for the API (30 while a
+# rollout runs two of them), 3 per worker process, 2 for the relay, 1 for the migration, 3 reserved.
+
+app:
+  # The uploads are written there while they are received: 5 archives of 100 MB at once
+  tmpSizeLimit: 512Mi
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+workerBatch:
+  # These three go together. Each task may extract an archive of `extractedTotalMaxSizeMb` in /tmp, so `tmpSizeLimit`
+  # covers `concurrency` times that, with a margin; a pod going over it is evicted. The `ephemeral-storage` limit below
+  # adds the logs to it.
+  concurrency: 2
+  extractedTotalMaxSizeMb: 1024
+  tmpSizeLimit: 2560Mi
+  resources:
+    requests: {cpu: 100m, memory: 512Mi, ephemeral-storage: 2560Mi}
+    limits: {cpu: "1", memory: 1536Mi, ephemeral-storage: 3Gi}
+
+workerInteractive:
+  concurrency: 2
+  resources:
+    requests: {cpu: 50m, memory: 384Mi}
+    limits: {cpu: "1", memory: 768Mi}
+
+relay:
+  resources:
+    requests: {cpu: 25m, memory: 160Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+beat:
+  resources:
+    requests: {cpu: 10m, memory: 160Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+migration:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "1", memory: 256Mi}

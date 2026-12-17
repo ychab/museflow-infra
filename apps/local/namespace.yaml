@@ -1,0 +1,7 @@
+# `restricted`: the API server refuses a pod that runs as root or keeps privileges
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: museflow
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

@@ -1,0 +1,32 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: museflow
+  namespace: museflow
+spec:
+  interval: 10m
+  timeout: 5m
+  chart:
+    spec:
+      chart: ./apps/museflow
+      # Any commit of the repository makes an upgrade, which starts no new pod when nothing changed for them. The default
+      # waits for a new version of the chart, and would ignore a change that forgot to bump it.
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+  # A failure is tried again, never rolled back: the schema would not follow
+  install:
+    strategy: {name: RetryOnFailure, retryInterval: 2m}
+  upgrade:
+    strategy: {name: RetryOnFailure, retryInterval: 2m}
+  values:
+    image:
+      tag: main-704-e93b7b7
+    host: api.museflow.localhost
+    settings:
+      S3_BUCKET: museflow-uploads-local
+      # Both are required to start. Nothing sends the emails here: create a user with the CLI (docs/local-cluster.md)
+      MUSEFLOW_WEB_BASE_URL: http://localhost:3000
+      SMTP_FROM: noreply@example.com
