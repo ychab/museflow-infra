@@ -16,3 +16,13 @@ spec:
       limits:
         cpu: 500m
         memory: 256Mi
+    # The time to receive a whole request, its body included: the default of 60 s would cut a 100 MB upload below 13 Mbit/s
+    ports:
+      web:
+        transport:
+          respondingTimeouts:
+            readTimeout: 300s
+      websecure:
+        transport:
+          respondingTimeouts:
+            readTimeout: 300s
