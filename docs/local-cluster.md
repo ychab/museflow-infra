@@ -145,7 +145,8 @@ m exec -it deploy/app -- museflow users create --email you@example.com   # no em
   there; past the size, Kubernetes replaces the pod, and RabbitMQ delivers the import again.
 
 Measured on the local cluster at rest: the API about 130 Mi, each worker 220 Mi, the relay and beat 110 Mi. Two imports of
-1 GB at once, 218,000 plays each: 2 GB in `/tmp`, 810 Mi for the worker, 440 Mi for PostgreSQL.
+1 GB at once, 218,000 plays each, every one of a different track (main-706-de0dd08): 2 GB in `/tmp`, 990 Mi for the
+worker, 340 Mi for PostgreSQL. Over 500,000 plays and skips, an import is refused (`archive_invalid`).
 
 ### New images
 
@@ -192,8 +193,6 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
 
 - The API sees one address for every client, as the load balancer in front of Traefik replaces it: its rate limits per
   address are shared by all. To be solved on the real server (#6, #8).
-- An import of over a million plays (eight years of music without a pause) exhausts the memory of `worker-batch`
-  and of PostgreSQL, which restart.
 - The Helm install jobs of K3s (`helm-install-*`) set limits larger than the 8 GB production node (32 CPU, 32 GB). They
   last under a minute, at an install or an upgrade; left as they are.
 - To test a ticket branch before the merge (the `flux-system` Kustomization would undo the patch, so suspend it first):
