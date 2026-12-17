@@ -45,3 +45,9 @@ spec:
             initialDelaySeconds: 60
             periodSeconds: 120
             timeoutSeconds: 30
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # Celery creates there the few KB its processes share
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
