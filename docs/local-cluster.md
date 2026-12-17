@@ -42,12 +42,33 @@ Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md) an
 4. `make sops-key` gives the cluster the private key as the `sops-age` Secret.
 5. `make bootstrap` prints the Flux bootstrap command. It uses a GitHub fine-grained token limited to this repository
    (`Contents` and `Administration`, read and write), so you run it yourself after `export GITHUB_TOKEN=...`.
+   **Store the token and its expiry date in a password manager at once**: GitHub shows it only once, and the deploy key
+   of Flux [depends on it](#the-access-of-flux-to-this-repository).
 6. `make status` shows Flux and the pods. Every Kustomization should be `Ready`.
 7. Recreate the pods K3s started before Flux, for their [limits](#workloads-shipped-by-k3s-namespace-kube-system).
 
 From then on, a commit on the tracked branch is applied within about a minute (up to ten for a drift fix).
 
 `make cluster-down` deletes the cluster. Repeating steps 3 to 7 rebuilds it from git alone.
+
+## The access of Flux to this repository
+
+```mermaid
+flowchart LR
+  token["GitHub token (yours)"] -- "flux bootstrap creates" --> key["deploy key, read and write"]
+  key -- "Secret flux-system" --> flux["Flux: reads git, commits the image tags"]
+  token -. "expired or deleted: the key stops working" .-> key
+```
+
+The key writes to the whole repository: GitHub can't limit it to a path. To replace it (token expired, or lost and
+deleted), create a token, delete the Secret, then run the command of `make bootstrap` with `BRANCH=main`:
+
+```sh
+kubectl --context k3d-museflow-local -n flux-system delete secret flux-system
+```
+
+Without the delete, the bootstrap keeps the old key. It may end with `secrets "flux-system" not found`, a status older
+than the new Secret: `flux --context k3d-museflow-local reconcile source git flux-system` tells if the key works.
 
 ## Working with secrets
 
@@ -104,6 +125,7 @@ m exec -it deploy/app -- museflow users create --email you@example.com   # no em
 ```
 
 - **No paid call**: the OpenRouter and Spotify keys of this cluster are dummies. A history import needs neither.
+- **The image**: see [New images](#new-images).
 - **The schema**: until ychab/museflow#510, a new schema replaces the only revision, and the migration fails on a database
   made by the previous one. Empty it, and the next try of Flux creates it again. **It deletes all the data of MuseFlow**:
 
@@ -121,6 +143,25 @@ m exec -it deploy/app -- museflow users create --email you@example.com   # no em
 
 Measured on the local cluster at rest: the API about 130 Mi, each worker 220 Mi, the relay and beat 110 Mi. Two imports of
 1 GB at once, 218,000 plays each: 2 GB in `/tmp`, 810 Mi for the worker, 440 Mi for PostgreSQL.
+
+### New images
+
+```mermaid
+flowchart LR
+  ci["CI of MuseFlow: main-run-sha"] --> registry[("ghcr.io")]
+  registry -- "read every 5 min" --> policy["ImagePolicy: highest run"]
+  policy --> automation["ImageUpdateAutomation"]
+  automation -- "commits the tag in apps/local/helmrelease.yaml" --> repo[("museflow-infra, main")]
+  repo --> upgrade["helm upgrade"]
+```
+
+`apps/local/image-automation.yaml` holds the three resources. `flux --context k3d-museflow-local get images all -A`
+shows the tag chosen and the last commit. Production will follow the release tags instead (#6).
+
+- **Pull before you push**: Flux commits to `main` too.
+- **To go back to an older image**, suspend the automation first, or it writes the newest tag again:
+  `flux --context k3d-museflow-local -n museflow suspend image update museflow`, then `resume` in its place.
+- **An image with a new schema** fails its migration and the old pods keep running: see "The schema" above.
 
 ## Workloads shipped by K3s (namespace `kube-system`)
 
@@ -163,6 +204,9 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
 
   A change in `clusters/local/` is not applied meanwhile: do it with
   `kubectl --context k3d-museflow-local apply -f clusters/local/<file>.yaml`.
+
+  The image automation follows the same branch: it may commit a new tag there. Suspend it if it gets in the way
+  ([New images](#new-images)).
 
   Once the test is over, patch the `GitRepository` with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
 - When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:

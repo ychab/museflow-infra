@@ -21,7 +21,8 @@ sops-key: ## Give the cluster the age private key (never committed)
 bootstrap: ## Print the Flux bootstrap command: it needs your GitHub token, so you run it
 	@echo "export GITHUB_TOKEN=<fine-grained token>   # then:"
 	@echo "flux --context k3d-$(CLUSTER) bootstrap github --owner=ychab --repository=museflow-infra \\"
-	@echo "  --branch=$(BRANCH) --path=clusters/local --personal"
+	@echo "  --branch=$(BRANCH) --path=clusters/local --personal --read-write-key \\"
+	@echo "  --components-extra=image-reflector-controller,image-automation-controller"
 
 status: ## Read-only view of Flux and of the pods
 	flux --context k3d-$(CLUSTER) get all -A

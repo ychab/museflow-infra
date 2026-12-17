@@ -11,6 +11,7 @@ Claude Code reads this file natively: never add a `CLAUDE.md`.
 - Never real user data in issues, PRs or docs (genres, artists, listening history): counts and fictional examples.
 - Less is more: the simplest manifest that meets the need, sized for a handful of users on one 8 GB node; every
   workload sets its `requests` and `limits`.
-- Every change is validated on the local cluster (k3d) before it reaches `clusters/prod`.
+- Every change is validated on the local cluster (k3d) before it reaches `clusters/prod`. An image too: the local
+  cluster runs every build of `main` of MuseFlow, and a release is tagged on a commit it ran.
 - Before a PR, run `/pre-pr`: the gates, the reviews, then the PR itself; a hook refuses `gh pr create` from a HEAD it
   did not validate. How it works: `docs/pre-pr.md`.
