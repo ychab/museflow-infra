@@ -4,12 +4,21 @@
 #
 # The hash is the one the project publishes (the `checksums` column), and the download must match it. A project that
 # publishes none (age, shellcheck): the hash of what was downloaded, the one anyone downloading it again must get.
-# Run it on the branch of the PR, then commit tools.versions.
+# A hash moves only with its version (compared to origin/main, or to $BASE_REF): a download that changed under the same version stops the
+# script, as it is what the pin is there to catch. Run it on the branch of the PR, then commit tools.versions.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+
+for name in "$@"; do
+  grep -qE "^$name " tools.versions || { echo "$name: not in tools.versions" >&2; exit 1; }
+done
+
+# The version of each tool on the base of the PR
+base_ref=${BASE_REF:-origin/main}
+base=$(git show "$base_ref:tools.versions") || { echo "no $base_ref: run git fetch" >&2; exit 1; }
 
 wanted=" $* "
 changed=0
@@ -32,6 +41,9 @@ while read -r name version url sha _members checksums; do
 
   if [[ $new == "$sha" ]]; then
     echo "$name $version: unchanged"
+  elif [[ $(awk -v n="$name" '$1 == n { print $2 }' <<<"$base") == "$version" ]]; then
+    echo "$name $version: the download changed under the same version ($sha -> $new): not rewritten" >&2
+    exit 1
   else
     # Only the hash of this tool's line: the layout of the file stays
     sed -i -E "s/^($name +[^ ]+ +[^ ]+ +)[0-9a-f]{64}/\1$new/" tools.versions
