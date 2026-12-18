@@ -5,7 +5,7 @@ kind: LimitRange
 metadata:
   name: default-resources
   namespace: kube-system
-specs:
+spec:
   limits:
     - type: Container
       defaultRequest:
