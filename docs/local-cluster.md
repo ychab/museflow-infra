@@ -34,7 +34,8 @@ flowchart LR
 
 Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md) and a [restore](backup.md#restore)), and `~/.local/bin` in your `PATH`.
 
-1. `make tools` installs the pinned CLIs (`tools.versions`: URL and sha256 for each; a mismatch stops the install).
+1. `make tools` installs the pinned CLIs (`tools.versions`: URL and sha256 for each; a mismatch stops the install). A new version comes in a PR of
+   Renovate: [Automatic updates](updates.md).
 2. Create the age key, and **store a copy outside the machine** (a password manager) before using it:
    `age-keygen -o ~/.config/sops/age/keys.txt && chmod 600 ~/.config/sops/age/keys.txt`.
    Put the public key (`age1...`) in `.sops.yaml`. Restoring a lost key from the backup is the same file at the same path.

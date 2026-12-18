@@ -1,14 +1,29 @@
-# Pinned CLI tools, installed by scripts/install-tools.sh into ~/.local/bin.
-# Columns: name  download URL  sha256 of the downloaded file  files to install from the archive ("-" = the file itself)
-# The sha256 comes from the checksums file published by each project. Two publish none: the hash of age was computed on
-# first download (v1.4.0), the one of shellcheck is the digest GitHub shows for the release asset. To bump a tool: change
-# the URL and the hash together.
-k3d      https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64                    06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  -
-kubectl  https://dl.k8s.io/release/v1.37.3/bin/linux/amd64/kubectl                                 9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c  -
-flux     https://github.com/fluxcd/flux2/releases/download/v2.10.2/flux_2.10.2_linux_amd64.tar.gz  bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544  flux
-sops     https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64         e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  -
-age      https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age/age,age/age-keygen
-helm     https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz                                         6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  linux-amd64/helm
-kubeconform https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 kubeconform
-gitleaks   https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks
-shellcheck https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e shellcheck-v0.12.0/shellcheck
+# Pinned CLI tools, installed by scripts/install-tools.sh into ~/.local/bin. One line per tool, after its `# renovate:`
+# comment, which tells Renovate where to look for a new version (docs/updates.md).
+# Columns:
+#   name      the command
+#   version   without the leading `v`: the only number Renovate edits
+#   url       the download, `{version}` replaced by the version
+#   sha256    of the downloaded file
+#   members   the files to install from the archive ("-" = the file itself)
+#   checksums the file the project publishes with its hashes, `{version}` too ("-" = none: age and shellcheck publish none,
+#             their hash is the one computed on the first download)
+# To bump a tool, change the version, then run scripts/bump-tool.sh: it rewrites the hash, checked against the checksums.
+# renovate: datasource=github-releases depName=k3d-io/k3d
+k3d      5.9.0   https://github.com/k3d-io/k3d/releases/download/v{version}/k3d-linux-amd64                    06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  -  https://github.com/k3d-io/k3d/releases/download/v{version}/checksums.txt
+# renovate: datasource=github-releases depName=kubernetes/kubernetes
+kubectl  1.37.3  https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl                                  9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c  -  https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl.sha256
+# renovate: datasource=github-releases depName=fluxcd/flux2
+flux     2.10.2  https://github.com/fluxcd/flux2/releases/download/v{version}/flux_{version}_linux_amd64.tar.gz bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544  flux  https://github.com/fluxcd/flux2/releases/download/v{version}/flux_{version}_checksums.txt
+# renovate: datasource=github-releases depName=getsops/sops
+sops     3.13.3  https://github.com/getsops/sops/releases/download/v{version}/sops-v{version}.linux.amd64      e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  -  https://github.com/getsops/sops/releases/download/v{version}/sops-v{version}.checksums.txt
+# renovate: datasource=github-releases depName=FiloSottile/age
+age      1.4.0   https://github.com/FiloSottile/age/releases/download/v{version}/age-v{version}-linux-amd64.tar.gz 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age/age,age/age-keygen  -
+# renovate: datasource=github-releases depName=helm/helm
+helm     4.3.3   https://get.helm.sh/helm-v{version}-linux-amd64.tar.gz                                        6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  linux-amd64/helm  https://get.helm.sh/helm-v{version}-linux-amd64.tar.gz.sha256sum
+# renovate: datasource=github-releases depName=yannh/kubeconform
+kubeconform 0.8.0 https://github.com/yannh/kubeconform/releases/download/v{version}/kubeconform-linux-amd64.tar.gz 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 kubeconform https://github.com/yannh/kubeconform/releases/download/v{version}/CHECKSUMS
+# renovate: datasource=github-releases depName=gitleaks/gitleaks
+gitleaks 8.30.1  https://github.com/gitleaks/gitleaks/releases/download/v{version}/gitleaks_{version}_linux_x64.tar.gz 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks https://github.com/gitleaks/gitleaks/releases/download/v{version}/gitleaks_{version}_checksums.txt
+# renovate: datasource=github-releases depName=koalaman/shellcheck
+shellcheck 0.12.0 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.x86_64.tar.gz 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e shellcheck-v{version}/shellcheck -
