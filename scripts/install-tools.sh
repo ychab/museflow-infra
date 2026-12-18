@@ -7,12 +7,14 @@ cd "$(dirname "$0")/.."
 dest="${BIN_DIR:-$HOME/.local/bin}"
 mkdir -p "$dest"
 
-grep -vE '^\s*(#|$)' tools.versions | while read -r name url sha members; do
+# `checksums` is read by scripts/bump-tool.sh only
+grep -vE '^\s*(#|$)' tools.versions | while read -r name version url sha members _checksums; do
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
-  echo "==> $name"
-  curl -fsSL --retry 3 -o "$work/download" "$url"
+  echo "==> $name $version"
+  curl -fsSL --retry 3 -o "$work/download" "${url//\{version\}/$version}"
   echo "$sha  $work/download" | sha256sum -c --quiet -
+  members=${members//\{version\}/$version}
   if [ "$members" = "-" ]; then
     install -m 0755 "$work/download" "$dest/$name"
   else

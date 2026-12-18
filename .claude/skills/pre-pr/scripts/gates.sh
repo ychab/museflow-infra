@@ -22,7 +22,8 @@ case ${1-} in
     *) echo "gates.sh: unknown argument $1" >&2; exit 1 ;;
 esac
 
-# The schemas of the custom resources (Flux, CloudNativePG, cert-manager), pinned to a commit
+# The schemas of the custom resources (Flux, CloudNativePG, cert-manager), pinned to a commit that Renovate bumps
+# (renovate.json reads the URL below)
 crds=https://raw.githubusercontent.com/datreeio/CRDs-catalog/d2e317b7e8745be8edec578f8fab731be1a4a345
 # The Kubernetes version of the cluster, from its only definition
 k8s_version=$(sed -nE 's/^K3S_IMAGE.*:v([0-9.]+)-k3s.*/\1/p' Makefile)

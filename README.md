@@ -27,7 +27,8 @@ repository holds is what runs.
 | Observability | Grafana Cloud free tier, through an in-cluster OpenTelemetry Collector |
 | Web client | Cloudflare Pages, on its own subdomain |
 
-Everything is built first on a local cluster (k3d) before the server replays it. Target: about 15 € a month.
+Everything is built first on a local cluster (k3d) before the server replays it. The pinned versions (tools, charts,
+actions) are kept up to date by [Renovate](docs/updates.md). Target: about 15 € a month.
 
 ## Secrets
 

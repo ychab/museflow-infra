@@ -48,6 +48,8 @@ one `main` was at before.
 - It comes after the push: a secret it finds is already public, so it is rotated, not only removed.
 - Each push is checked on its own: a green check does not mean the red one before it was fixed.
 - `manifests` downloads its schemas: if the log shows a network error, run the job again.
+- The PRs of Renovate go through it too, and not through `/pre-pr`: a red check on its `tools` PR is the hashes to
+  rewrite ([Automatic updates](updates.md#a-pr-of-the-bot-step-by-step)).
 
 ## The reviewers
 
