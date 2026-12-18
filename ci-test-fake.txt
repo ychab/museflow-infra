@@ -1,0 +1,2 @@
+# A fictional value, random, to see the CI red (#24)
+api_key = "nhj9d8baitisnfzv968dx6861gc2xtqf2qmem5tn"
