@@ -65,7 +65,8 @@
       "description": "Kubernetes: K3s (which sets the schemas of the gates) and kubectl",
       "matchDepNames": ["rancher/k3s", "kubernetes/kubernetes"],
       "groupName": "kubernetes",
-      "dependencyDashboardApproval": true
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": ["K3s and kubectl stay on the same minor: drop the one that is ahead. See docs/updates.md."]
     },
     {
       "description": "Actions: always pinned by SHA, in one PR",
@@ -74,15 +75,16 @@
       "pinDigests": true
     },
     {
-      "description": "Actions, minor and patch: merged by the bot once the CI is green, as they touch no cluster",
+      "description": "Actions, minor and patch: merged by the bot once the CI is green, as they touch no cluster. Not a digest: a tag moved upstream goes to a human",
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest"],
       "automerge": true
     },
     {
-      "description": "Schemas of the gates: the gates themselves check them, once a month",
+      "description": "Schemas of the gates: the gates themselves check them, once a month. A git ref has no release date, so no minimum age",
       "matchDepNames": ["datreeio/CRDs-catalog"],
       "schedule": ["on the first day of the month"],
+      "minimumReleaseAge": null,
       "automerge": true
     }
   ]
