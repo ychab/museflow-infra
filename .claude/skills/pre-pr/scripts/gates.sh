@@ -24,7 +24,7 @@ esac
 
 # The schemas of the custom resources (Flux, CloudNativePG, cert-manager), pinned to a commit that Renovate bumps
 # (renovate.json reads the URL below)
-crds=https://raw.githubusercontent.com/datreeio/CRDs-catalog/d2e317b7e8745be8edec578f8fab731be1a4a345
+crds=https://raw.githubusercontent.com/datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af
 # The Kubernetes version of the cluster, from its only definition
 k8s_version=$(sed -nE 's/^K3S_IMAGE.*:v([0-9.]+)-k3s.*/\1/p' Makefile)
 
