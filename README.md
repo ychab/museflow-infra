@@ -5,10 +5,10 @@ repository holds is what runs.
 
 ```
  museflow (app repo) ── CI ──► ghcr.io image
-                                     │ Flux image automation commits the new tag here
+                                     │ on the local cluster, Flux commits the new tag here
                                      ▼
  museflow-infra (this repo) ◄── Flux ── K3s on one Hetzner server
-   tofu/      the server, its firewall and DNS (OpenTofu)
+   tofu/      the server and its firewall (OpenTofu)
    clusters/  one entry point per cluster: local (k3d), prod
    infrastructure/  cert-manager, CloudNativePG, RabbitMQ, Redis, OpenTelemetry Collector
    apps/      the MuseFlow Helm chart and its release
