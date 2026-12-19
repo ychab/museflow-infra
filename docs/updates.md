@@ -24,7 +24,7 @@ flowchart TD
 | `gates.sh` | The commit of the CRDs catalog | monthly, on the first day | the bot, if the CI is green |
 | `tools.versions` | The CLI tools, except kubectl and Flux | `tools`, one for all | you |
 | `infrastructure/**/helmrelease.yaml` | The charts of cert-manager and CloudNativePG | one each, never grouped: they run in the cluster | you |
-| `Makefile` and `tools.versions` | K3s and kubectl (the server reads K3s from the `Makefile`) | `kubernetes`, after your tick | you |
+| `Makefile` and `tools.versions` | K3s and kubectl (a new server reads K3s from the `Makefile`; a running one is [upgraded by hand](server.md#change-or-destroy)) | `kubernetes`, after your tick | you |
 | `tofu/versions.tf` | The providers of OpenTofu | one each | you |
 | `tools.versions` and `clusters/*/flux-system/` | The Flux CLI and its components | `flux`, after your tick | you |
 
@@ -65,7 +65,7 @@ The `/pre-pr` hook watches `gh pr create` only: a PR of the bot never goes throu
   `gates.sh`, kubectl follows. Recreate the cluster (`make cluster-down cluster-up`, then steps 4 to 7 of
   [From an empty machine](local-cluster.md#from-an-empty-machine-to-the-cluster): step 5 needs a new GitHub token, and the
   data of the local cluster is lost, [restore it](backup.md#restore) if you want it) and run the gates. Run
-  `scripts/bump-tool.sh` too for kubectl.
+  `scripts/bump-tool.sh` too for kubectl. Add the sha256 of the `install.sh` of the new version in `tofu/main.tf`.
 - **`flux`** (tick it first): the PR bumps the CLI only. On its branch, run `scripts/bump-tool.sh`, `make tools`, then
   regenerate the components with the same version and commit them:
 

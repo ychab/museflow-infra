@@ -14,6 +14,8 @@ patches:
         name: db-backup
         namespace: data
       spec:
+        # No table to back up until MuseFlow runs here: the dump would fail every night. Removed with apps/prod
+        suspend: true
         jobTemplate:
           spec:
             template:

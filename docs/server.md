@@ -25,7 +25,10 @@ Store each secret in the password manager **as soon as it is created**: most are
 3. **Hetzner:** an account, a project `museflow`, then *Security → API tokens*, **Read & Write**.
 4. **R2, for the state:** a bucket `museflow-tofu-state` (European Union jurisdiction, no public access) and an account
    API token, **Object Read & Write**, on this bucket only.
-5. **R2, for the backups:** the same with a bucket `museflow-backups-prod` and another token
+5. **The age key of production**, if it does not exist:
+   `age-keygen -pq -o ~/.config/sops/age/prod.txt && chmod 600 ~/.config/sops/age/prod.txt`, its public key in the first
+   rule of `.sops.yaml`. Its copy in the password manager is what rebuilds the server.
+6. **R2, for the backups:** the same with a bucket `museflow-backups-prod` and another token
    ([why](backup.md#set-up-r2-for-a-cluster)). Put its values in the Secret, in the editor `sops` opens:
 
    ```sh
@@ -33,8 +36,6 @@ Store each secret in the password manager **as soon as it is created**: most are
    ```
 
    Commit it: the file is encrypted.
-6. **The age key of production** (`~/.config/sops/age/prod.txt`): its public key is in `.sops.yaml`. Its copy in the
-   password manager is what rebuilds the server.
 7. Check the price of the server on Hetzner.
 
 ## Create the server
@@ -52,7 +53,12 @@ tofu -chdir=tofu plan -out=prod.tfplan    # read it: 3 resources to add, nothing
 tofu -chdir=tofu apply prod.tfplan        # the server is billed from here, by the hour
 ```
 
-The installation goes on for a few minutes after `apply`:
+The installation goes on for a few minutes after `apply`.
+
+Before the first `ssh`, open the console of the server on Hetzner: cloud-init prints the fingerprints of its host keys at
+the end of the first boot. `ssh` must show the same one before you answer `yes`: what follows sends the age key of
+production to whatever answers.
+
 
 ```sh
 IP=$(tofu -chdir=tofu output -raw ipv4)
@@ -71,11 +77,15 @@ In another one, copy the access file once. It is an administrator of the cluster
 
 ```sh
 (umask 077; ssh root@"$IP" cat /etc/rancher/k3s/k3s.yaml | sed 's/: default$/: museflow-prod/' > ~/.kube/museflow-prod.yaml)
-export KUBECONFIG=~/.kube/museflow-prod.yaml
+export KUBECONFIG=~/.kube/config:~/.kube/museflow-prod.yaml    # both clusters; again in each new terminal
 kubectl --context museflow-prod get nodes
 ```
 
 ## Install Flux
+
+**Open point, to settle before the first install:** production applies `main`, and the Flux of the local cluster holds a
+key that [writes to `main`](local-cluster.md#the-access-of-flux-to-this-repository). Whoever takes over the local cluster
+would take over production.
 
 Once `clusters/prod` is on `main`. The GitHub token is the same kind as for the
 [local cluster](local-cluster.md#from-an-empty-machine-to-the-cluster).
@@ -103,7 +113,7 @@ kubectl --context museflow-prod get pods -A
 
 ## The DNS record
 
-At OVH, an `A` record of the API host name to `tofu -chdir=tofu output -raw ipv4`. A new server has a new address:
+At OVH, an `A` record of the host name of the API (for example `api.example.org`) to `tofu -chdir=tofu output -raw ipv4`. A new server has a new address:
 update the record.
 
 ## Change or destroy
@@ -112,7 +122,10 @@ update the record.
 - A change of `cloud-init.yaml`, of the K3s version or of the SSH key does **nothing** to a running server: replacing it
   would delete its data. To replace it on purpose, after a [backup](backup.md):
   `tofu -chdir=tofu apply -replace=hcloud_server.prod`.
+- A new K3s version on the running server, after its [PR](updates.md): on the server, run the two `runcmd` lines of
+  `tofu/cloud-init.yaml` that download and run `install.sh`, with the new version and its sha256.
 - `tofu -chdir=tofu destroy` deletes the server **and every data on it**; only the dumps in R2 stay. It stops the
   billing: a server powered off is still billed.
 - After a new server: tunnel and access file again, *Install Flux*, DNS record, then [restore](backup.md#restore) with
-  `CTX=museflow-prod`. `ssh` refuses the new host key on a reused address: `ssh-keygen -R <ip>`.
+  `CTX=museflow-prod`. Once MuseFlow runs there, suspend `db-backup` until the restore is done
+  (step 1 of the restore): a dump of empty tables would replace a good one. `ssh` refuses the new host key on a reused address: `ssh-keygen -R "$IP"`.

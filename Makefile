@@ -27,7 +27,7 @@ bootstrap: ## Print the Flux bootstrap command: it needs your GitHub token, so y
 	@echo "  --components-extra=image-reflector-controller,image-automation-controller"
 
 status: ## Read-only view of Flux and of the pods
-	flux --context k3d-$(CLUSTER) get all -A
+	flux --context $(CONTEXT) get all -A
 	$(KUBECTL) get pods -A
 
 cluster-down: ## Delete the local cluster
