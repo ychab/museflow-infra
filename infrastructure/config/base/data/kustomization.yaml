@@ -1,0 +1,10 @@
+# What every cluster shares. A cluster (config/<env>/data) adds its own secrets and its backup bucket.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - networkpolicy.yaml
+  - postgres.yaml
+  - backup.yaml
+  - rabbitmq.yaml
+  - redis.yaml

@@ -22,7 +22,7 @@ flowchart LR
 - **Accepted risk:** the token of the cluster can overwrite or delete the dumps, so whoever takes over the cluster can
   destroy the database and its backups together. A bucket lock would prevent it, but also refuse a second run in a day.
 
-The manifest is `infrastructure/config/local/data/backup.yaml`. The commands of this page use these
+The manifest is `infrastructure/config/base/data/backup.yaml`, its bucket set by each cluster. The commands of this page use these
 shortcuts; for production, change `CTX`:
 
 ```sh

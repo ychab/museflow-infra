@@ -3,6 +3,7 @@
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 crash.log
 
 # age private keys and decrypted secrets

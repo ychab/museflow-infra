@@ -1,13 +1,26 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - namespace.yaml
-  - networkpolicy.yaml
-  - postgres.yaml
-  - backup.yaml
-  - rabbitmq.yaml
-  - redis.yaml
+  - ../../base/data
   - museflow-db-owner.sops.yaml
   - r2-backup.sops.yaml
   - rabbitmq-credentials.sops.yaml
   - redis-credentials.sops.yaml
+patches:
+  - patch: |-
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: db-backup
+        namespace: data
+      spec:
+        # Nothing to back up here: the job is started by hand to test it (docs/backup.md)
+        suspend: true
+        jobTemplate:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: upload
+                    env:
+                      - {name: BUCKET, value: museflow-backups-local}
