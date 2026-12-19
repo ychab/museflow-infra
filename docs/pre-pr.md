@@ -25,6 +25,7 @@ flowchart TD
 | `sops` | Every value of a `*.sops.yaml` is encrypted, and no Secret lives in another file, nor a `List`, which could hide one |
 | `leaks` | `gitleaks` on the commits of the branch, as a secret removed later stays in the public history |
 | `manifests` | Every kustomization, and every chart with the values of its release, builds and matches its schemas, custom resources included (`kubeconform`), except Secrets and CRDs, left to `cluster` |
+| `tofu` | `tofu/` is formatted and valid. It reads neither the state nor Hetzner: a `tofu plan`, by you, does that |
 | `cluster` | The local k3d cluster accepts what Flux would apply (`flux diff`, a dry-run that changes nothing) |
 
 Run them alone with `.claude/skills/pre-pr/scripts/gates.sh`. They need the tools of `make tools` (run it again when

@@ -130,6 +130,17 @@ manifests() {
     check "${entrypoints[@]}"
 }
 
+# The OpenTofu files, without the state: no token, no access to R2 or Hetzner. Its own data directory, so the one of a
+# real `tofu init` (tofu/.terraform) is left alone
+tofu_valid() {
+    # `--git-dir` may be relative to the root, and -chdir moves away from it
+    local -x TF_DATA_DIR
+    TF_DATA_DIR=$(realpath "$logs")/tofu-data
+    tofu -chdir=tofu fmt -check -diff &&
+        tofu -chdir=tofu init -backend=false -input=false -lockfile=readonly &&
+        tofu -chdir=tofu validate
+}
+
 # What Flux would apply, submitted to the local cluster as a dry-run: the CRDs and the admission webhooks answer. A
 # difference (exit code 1) is the change under review; an error fails: above 1, or 1 with a line in `✗` (wrong usage).
 cluster() {
@@ -150,6 +161,7 @@ gate shell shell
 gate sops sops_encrypted
 gate leaks leaks
 gate manifests manifests
+gate tofu tofu_valid
 if [[ $ci == true ]]; then
     echo "CI GATES PASSED (cluster not run)"
     exit 0

@@ -1,0 +1,118 @@
+# The server, step by step
+
+One Hetzner Cloud server, created by OpenTofu (`tofu/`), that Flux then fills from `clusters/prod`. Every command here
+is run by you: they spend money or touch the server.
+
+```mermaid
+flowchart LR
+  you([You]) -- "tofu apply" --> hz["Hetzner: server + firewall (22, 80, 443) + SSH key"]
+  you -. "state" .-> r2[("R2: museflow-tofu-state")]
+  hz -- "cloud-init, first boot" --> k3s["SSH by key, security updates, K3s"]
+  you -- "SSH tunnel, then kubectl" --> k3s
+  you -- "flux bootstrap" --> k3s
+  repo[("GitHub, main")] -- "read only" --> k3s
+  you -- "A record, by hand" --> ovh[("OVH DNS")]
+```
+
+**Not there yet:** MuseFlow itself (`apps/prod`) and HTTPS (#8). What this gives is the server and the data services.
+
+## Before the first time
+
+Store each secret in the password manager **as soon as it is created**: most are shown once.
+
+1. `make tools`.
+2. An SSH key, if `~/.ssh/id_ed25519.pub` does not exist: `ssh-keygen -t ed25519`. It is the only way in.
+3. **Hetzner:** an account, a project `museflow`, then *Security → API tokens*, **Read & Write**.
+4. **R2, for the state:** a bucket `museflow-tofu-state` (European Union jurisdiction, no public access) and an account
+   API token, **Object Read & Write**, on this bucket only.
+5. **R2, for the backups:** the same with a bucket `museflow-backups-prod` and another token
+   ([why](backup.md#set-up-r2-for-a-cluster)). Put its values in the Secret, in the editor `sops` opens:
+
+   ```sh
+   SOPS_AGE_KEY_FILE=~/.config/sops/age/prod.txt sops infrastructure/config/prod/data/r2-backup.sops.yaml
+   ```
+
+   Commit it: the file is encrypted.
+6. **The age key of production** (`~/.config/sops/age/prod.txt`): its public key is in `.sops.yaml`. Its copy in the
+   password manager is what rebuilds the server.
+7. Check the price of the server on Hetzner.
+
+## Create the server
+
+The variables live in the shell only, never in a file of the repository.
+
+```sh
+read -rs HCLOUD_TOKEN && export HCLOUD_TOKEN
+read -rs AWS_ACCESS_KEY_ID && export AWS_ACCESS_KEY_ID
+read -rs AWS_SECRET_ACCESS_KEY && export AWS_SECRET_ACCESS_KEY
+export AWS_ENDPOINT_URL_S3=https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com
+
+tofu -chdir=tofu init
+tofu -chdir=tofu plan -out=prod.tfplan    # read it: 3 resources to add, nothing to destroy
+tofu -chdir=tofu apply prod.tfplan        # the server is billed from here, by the hour
+```
+
+The installation goes on for a few minutes after `apply`:
+
+```sh
+IP=$(tofu -chdir=tofu output -raw ipv4)
+ssh root@"$IP" cloud-init status --wait    # "status: done"; on an error, /var/log/cloud-init-output.log
+```
+
+## Reach the cluster
+
+The API of Kubernetes is closed to the internet. Keep the tunnel open in its own terminal:
+
+```sh
+ssh -N -L 6443:127.0.0.1:6443 root@"$IP"
+```
+
+In another one, copy the access file once. It is an administrator of the cluster: keep it readable by you only.
+
+```sh
+(umask 077; ssh root@"$IP" cat /etc/rancher/k3s/k3s.yaml | sed 's/: default$/: museflow-prod/' > ~/.kube/museflow-prod.yaml)
+export KUBECONFIG=~/.kube/museflow-prod.yaml
+kubectl --context museflow-prod get nodes
+```
+
+## Install Flux
+
+Once `clusters/prod` is on `main`. The GitHub token is the same kind as for the
+[local cluster](local-cluster.md#from-an-empty-machine-to-the-cluster).
+
+```sh
+make sops-key CONTEXT=museflow-prod AGE_KEY=~/.config/sops/age/prod.txt
+read -rs GITHUB_TOKEN && export GITHUB_TOKEN
+flux --context museflow-prod bootstrap github --owner=ychab --repository=museflow-infra \
+  --branch=main --path=clusters/prod --personal
+git pull    # the bootstrap committed clusters/prod/flux-system
+```
+
+No `--read-write-key` and no image controller: **production only reads this repository**, so whoever takes over the
+server can't change it.
+
+Then, once, recreate the pods K3s started before Flux, for their
+[limits](local-cluster.md#workloads-shipped-by-k3s-namespace-kube-system), and check:
+
+```sh
+kubectl --context museflow-prod -n kube-system rollout restart deployment local-path-provisioner metrics-server
+kubectl --context museflow-prod -n kube-system delete pod -l svccontroller.k3s.cattle.io/svcname=traefik
+flux --context museflow-prod get kustomizations    # all Ready
+kubectl --context museflow-prod get pods -A
+```
+
+## The DNS record
+
+At OVH, an `A` record of the API host name to `tofu -chdir=tofu output -raw ipv4`. A new server has a new address:
+update the record.
+
+## Change or destroy
+
+- A change of `server_type` resizes the server in place (it reboots). Always read the `plan`.
+- A change of `cloud-init.yaml`, of the K3s version or of the SSH key does **nothing** to a running server: replacing it
+  would delete its data. To replace it on purpose, after a [backup](backup.md):
+  `tofu -chdir=tofu apply -replace=hcloud_server.prod`.
+- `tofu -chdir=tofu destroy` deletes the server **and every data on it**; only the dumps in R2 stay. It stops the
+  billing: a server powered off is still billed.
+- After a new server: tunnel and access file again, *Install Flux*, DNS record, then [restore](backup.md#restore) with
+  `CTX=museflow-prod`. `ssh` refuses the new host key on a reused address: `ssh-keygen -R <ip>`.

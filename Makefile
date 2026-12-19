@@ -1,10 +1,11 @@
-# Shortcuts for the local cluster. The logic lives in the CLIs and in scripts/.
+# Shortcuts for the clusters: the local one by default, `CONTEXT=museflow-prod` for the server. The logic lives in the CLIs and in scripts/.
 CLUSTER   ?= museflow-local
 # Renovate bumps K3S_IMAGE (renovate.json reads this line); gates.sh takes the Kubernetes version from it
 K3S_IMAGE ?= rancher/k3s:v1.37.3-k3s1
 AGE_KEY   ?= $(HOME)/.config/sops/age/keys.txt
 BRANCH    ?= $(shell git branch --show-current)
-KUBECTL   := kubectl --context k3d-$(CLUSTER)
+CONTEXT   ?= k3d-$(CLUSTER)
+KUBECTL   := kubectl --context $(CONTEXT)
 
 .PHONY: tools cluster-up sops-key bootstrap status cluster-down
 

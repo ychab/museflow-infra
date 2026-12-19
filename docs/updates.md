@@ -24,7 +24,8 @@ flowchart TD
 | `gates.sh` | The commit of the CRDs catalog | monthly, on the first day | the bot, if the CI is green |
 | `tools.versions` | The CLI tools, except kubectl and Flux | `tools`, one for all | you |
 | `infrastructure/**/helmrelease.yaml` | The charts of cert-manager and CloudNativePG | one each, never grouped: they run in the cluster | you |
-| `Makefile` and `tools.versions` | K3s and kubectl | `kubernetes`, after your tick | you |
+| `Makefile` and `tools.versions` | K3s and kubectl (the server reads K3s from the `Makefile`) | `kubernetes`, after your tick | you |
+| `tofu/versions.tf` | The providers of OpenTofu | one each | you |
 | `tools.versions` and `clusters/*/flux-system/` | The Flux CLI and its components | `flux`, after your tick | you |
 
 A **major** version always waits for a tick in the *Dependency Dashboard* issue, whatever it is. Not covered, on
@@ -58,6 +59,8 @@ The `/pre-pr` hook watches `gh pr create` only: a PR of the bot never goes throu
 - **A chart** (cert-manager, CloudNativePG): `gates.sh`, then apply the branch on k3d
   ([Known gaps](local-cluster.md#known-gaps)) and look at the pods and at
   `flux --context k3d-museflow-local get helmreleases -A`.
+- **A provider of OpenTofu**: on its branch, `tofu -chdir=tofu init -upgrade`, commit `.terraform.lock.hcl` if it changed,
+  then read a `tofu plan` ([The server](server.md#create-the-server)).
 - **`kubernetes`** (tick it first): `K3S_IMAGE` sets the Kubernetes version of the cluster and of the schemas of
   `gates.sh`, kubectl follows. Recreate the cluster (`make cluster-down cluster-up`, then steps 4 to 7 of
   [From an empty machine](local-cluster.md#from-an-empty-machine-to-the-cluster): step 5 needs a new GitHub token, and the

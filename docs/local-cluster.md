@@ -62,7 +62,7 @@ flowchart LR
 ```
 
 The key writes to the whole repository: GitHub can't limit it to a path. Whoever takes over this cluster can thus change
-`main`: accepted while `clusters/prod` is empty, to settle before production follows this repository (#6).
+`main`, which production follows. Production itself holds a [read-only key](server.md#install-flux).
 
 To replace the key (token expired, or lost and
 deleted), create a token, delete the Secret, then run the command of `make bootstrap` with `BRANCH=main`:
@@ -79,7 +79,7 @@ than the new Secret: `flux --context k3d-museflow-local reconcile source git flu
 - Name the file `*.sops.yaml` and keep the values under `data` or `stringData`.
 - Write it in clear in a scratch place, then `sops -e -i path/to/secret.sops.yaml` before `git add`.
 - Check the diff shows `ENC[...]` only. A secret ever pushed in clear is rotated, not only removed.
-- The local key and the production key are different keys, with different rules in `.sops.yaml` (production: #6).
+- The local key and the production key are different keys, with different rules in `.sops.yaml`.
 - Rotating a password: change it in the `*.sops.yaml` file. Redis reads it at its next start. PostgreSQL and
   RabbitMQ read it when their volume is created only (checked: CloudNativePG does not follow a change of the secret),
   so also set it in the running service: `ALTER ROLE museflow PASSWORD '...'` with `psql -U postgres` in the
@@ -97,7 +97,8 @@ than the new Secret: `flux --context k3d-museflow-local reconcile source git flu
 | RabbitMQ 4.4.1 | `StatefulSet`, official image with the management plugin | `rabbitmq.data.svc:5672` | 2 Gi `local-path` |
 | Redis 8.12.2 | `StatefulSet`, password, append-only file | `redis.data.svc:6379` | 1 Gi `local-path` |
 
-Credentials are the `*.sops.yaml` files of `infrastructure/config/local/data/`. The services are `ClusterIP`:
+Credentials are the `*.sops.yaml` files of `infrastructure/config/local/data/` (the manifests
+it shares with production are in `infrastructure/config/base/data/`). The services are `ClusterIP`:
 nothing is routed from outside, and a `NetworkPolicy` lets in only the `museflow` namespace, and the
 PostgreSQL operator. The namespace enforces the `restricted` Pod Security level (no root, no privilege), and Flux never prunes it nor the PostgreSQL `Cluster`: removing them from git leaves them, and their volumes, in place. The RabbitMQ UI is reached with
 `kubectl --context k3d-museflow-local -n data port-forward svc/rabbitmq 15672` (user and password from its secret).
@@ -164,7 +165,8 @@ flowchart LR
 
 `apps/local/image-automation.yaml` holds the three resources. `flux --context k3d-museflow-local get images all -A`
 shows the tag chosen and the state of the automation; `git log --author=Flux -- apps/local/helmrelease.yaml`, its
-commits. A build replaced by a newer one before Flux reads the registry is never deployed. Production will follow the release tags instead (#6).
+commits. A build replaced by a newer one before Flux reads the registry is never deployed. Production has no such automation: its image
+will be a release, written by hand.
 
 - **Pull before you push**: Flux commits to `main` too.
 - **To go back to an older image**, suspend the automation, or it writes the newest tag again:

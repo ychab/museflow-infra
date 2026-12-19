@@ -1,0 +1,32 @@
+#cloud-config
+# Run once, at the first boot of the server. A change here reaches a new server only (main.tf). Its log on the server:
+# /var/log/cloud-init-output.log
+package_update: true
+packages:
+  - curl
+  - unattended-upgrades
+
+ssh_pwauth: false
+
+write_files:
+  # SSH by key only. sshd keeps the first value it reads, hence the 10- prefix
+  - path: /etc/ssh/sshd_config.d/10-museflow.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+  # Security updates every day. A new kernel needs a reboot: at 04:00 UTC, after the backup of 03:00
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /etc/apt/apt.conf.d/52museflow-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+
+runcmd:
+  - systemctl restart ssh
+  # The install script of the same release as K3s, which checks the hash of the binary it downloads
+  - curl -fsSL -o /root/k3s-install.sh https://raw.githubusercontent.com/k3s-io/k3s/${k3s_version}/install.sh
+  - INSTALL_K3S_VERSION=${k3s_version} sh /root/k3s-install.sh

@@ -9,8 +9,6 @@ metadata:
 spec:
   schedule: "0 3 * * *"
   timeZone: Etc/UTC
-  # Local only: nothing to back up here, the job is started by hand to test it (docs/backup.md)
-  suspend: true
   concurrencyPolicy: Forbid
   # A node down at 03:00 still gets its backup if it is back within six hours
   startingDeadlineSeconds: 21600
@@ -71,7 +69,8 @@ spec:
                   slot=$(( $(date +%s) / 86400 % 3 + 1 ))
                   rclone copyto -v /backup/museflow.dump "r2:$BUCKET/backups/museflow-$slot.dump"
               env:
-                - {name: BUCKET, value: museflow-backups-local}
+                # One bucket per cluster: set by config/<env>/data/kustomization.yaml
+                - {name: BUCKET, value: ""}
                 # rclone reads the remote `r2` from these variables, with no config file
                 - {name: RCLONE_CONFIG, value: /dev/null}
                 - {name: RCLONE_CONFIG_R2_TYPE, value: s3}

@@ -14,6 +14,8 @@ repository holds is what runs.
    apps/      the MuseFlow Helm chart and its release
 ```
 
+The server is created by hand with OpenTofu: [the server, step by step](docs/server.md).
+
 ## Stack
 
 | Concern | Choice |
