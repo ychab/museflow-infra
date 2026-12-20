@@ -53,13 +53,15 @@ With the [tunnel open](#reach-the-cluster):
 
 ```sh
 git switch main && git pull
-kubectl --context museflow-prod -n flux-system get gitrepository    # the commit that runs
-git log -p <that commit>..main                                      # read it: this is what production will apply
-make deploy COMMIT=<sha>                                            # the last commit you read
+running=$(kubectl --context museflow-prod -n flux-system get kustomization flux-system \
+  -o jsonpath='{.status.lastAppliedRevision}')
+sha=$(git rev-parse HEAD)
+git log -p "${running##*:}..$sha"    # read it: this is what production will apply
+make deploy COMMIT="$sha"
 ```
 
-To go back, run `make deploy` with the former commit (none older than the first one with
-`clusters/prod/flux-system/source.yaml`).
+To go back, run `make deploy` with the full SHA of the former commit. It refuses a commit older than
+`clusters/prod/flux-system/source.yaml`, which would make the server follow a branch again.
 
 A commit, not a branch: whoever takes over the local cluster holds a key that
 [writes to the repository](local-cluster.md#the-access-of-flux-to-this-repository), and can't move the server. A
@@ -121,7 +123,7 @@ From an up-to-date `main`:
 make sops-key CONTEXT=museflow-prod AGE_KEY=~/.config/sops/age/prod.txt
 kubectl --context museflow-prod apply --server-side -f clusters/prod/flux-system/gotk-components.yaml
 kubectl --context museflow-prod -n flux-system wait --for=condition=Available deployment --all --timeout=5m
-make deploy COMMIT=HEAD
+make deploy COMMIT=$(git rev-parse HEAD)
 kubectl --context museflow-prod apply -f clusters/prod/flux-system/gotk-sync.yaml    # Flux takes over from here
 ```
 

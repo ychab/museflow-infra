@@ -6,7 +6,8 @@ metadata:
   name: flux-system
   namespace: flux-system
 spec:
-  interval: 1m0s
+  # A pinned commit does not move, and `make deploy` is applied at once
+  interval: 10m0s
   ref:
     commit: COMMIT_SHA
   url: https://github.com/ychab/museflow-infra
