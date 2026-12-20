@@ -62,8 +62,8 @@ flowchart LR
 ```
 
 The key writes to the whole repository: GitHub can't limit it to a path. Whoever takes over this cluster can thus change
-`main`. Production follows the branch [`prod`](server.md#the-branch-prod), which this key can't move, and holds no key
-to it.
+`main`. Production applies [one commit chosen by hand](server.md#deploy), which this key can't change, and holds no
+key to the repository.
 
 To replace the key (token expired, or lost and
 deleted), create a token, delete the Secret, then run the command of `make bootstrap` with `BRANCH=main`:

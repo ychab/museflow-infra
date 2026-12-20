@@ -1,7 +1,7 @@
 # The server, step by step
 
-One Hetzner Cloud server, created by OpenTofu (`tofu/`), that Flux then fills from `clusters/prod`, on the branch
-`prod`. Every command here is run by you: they spend money or touch the server.
+One Hetzner Cloud server, created by OpenTofu (`tofu/`), that Flux then fills from `clusters/prod`. Every command
+here is run by you: they spend money or touch the server.
 
 ```mermaid
 flowchart LR
@@ -10,7 +10,7 @@ flowchart LR
   hz -- "cloud-init, first boot" --> k3s["SSH by key, security updates, K3s"]
   you -- "SSH tunnel, then kubectl" --> k3s
   you -- "install Flux, by hand" --> k3s
-  repo[("GitHub, branch prod")] -- "read over HTTPS" --> k3s
+  repo[("GitHub, one commit of main")] -- "read over HTTPS" --> k3s
   you -- "A record, by hand" --> ovh[("OVH DNS")]
 ```
 
@@ -37,56 +37,34 @@ Store each secret in the password manager **as soon as it is created**: most are
 
    Commit it: the file is encrypted.
 7. Check the price of the server on Hetzner.
-8. [The branch `prod`](#the-branch-prod) and its rules.
 
-## The branch `prod`
+## Deploy
+
+A merge changes nothing in production: the server applies **one commit**, the one you chose.
 
 ```mermaid
 flowchart LR
   others["PRs, Renovate, Flux of the local cluster"] --> main[("main")]
-  main -- "you: git push origin main:prod" --> prod[("prod")]
-  prod -- "read over HTTPS" --> server["Flux of the server"]
+  main -- "read over HTTPS" --> server["Flux of the server"]
+  you([You]) -- "make deploy COMMIT=sha, through the SSH tunnel" --> server
 ```
 
-Only an administrator of the repository can move `prod`. Any session or token of your account is one, the
-[token of the local bootstrap](local-cluster.md#the-access-of-flux-to-this-repository) included: it can also change the
-rules. Keep it in the password manager only, never in a file or on a cluster. Once:
-
-1. `git pull` on `main`, then `git push origin main:prod`: it creates the branch.
-2. On GitHub, *Settings → Rules → Rulesets*, open `main: no rewrite, no deletion` and add `prod` to its target branches.
-   Its bypass list stays empty.
-3. *New branch ruleset*: name `prod: admins only`, *Enforcement status* **Active**, target the branch `prod`, rules
-   **Restrict creations** and **Restrict updates** only. In the bypass list, add **Repository admin**, never
-   **Deploy keys**.
-4. Check that the key of the local cluster is refused. This pushes a commit on top of `prod` with that key:
-
-   ```sh
-   (
-     key=$(mktemp) && trap 'rm -f "$key"' EXIT
-     kubectl --context k3d-museflow-local -n flux-system get secret flux-system -o jsonpath='{.data.identity}' \
-       | base64 -d > "$key"
-     commit=$(git commit-tree 'origin/prod^{tree}' -p origin/prod -m 'test: must be refused')
-     GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o IdentityAgent=none" \
-       git push git@github.com:ychab/museflow-infra.git "$commit:refs/heads/prod"
-   )
-   ```
-
-   Expected: `remote rejected`, with a rule violation. If the push goes through, the rule is wrong: fix it, then remove
-   the test commit (`git push --force origin origin/prod:prod`, after taking `prod` out of the first ruleset for that
-   one push: **add it back** right after).
-
-## Deploy
-
-A merge changes nothing in production until you move `prod`:
+With the [tunnel open](#reach-the-cluster):
 
 ```sh
 git switch main && git pull
-git log -p origin/prod..main    # read it: this is what production will apply
-git push origin main:prod
+kubectl --context museflow-prod -n flux-system get gitrepository    # the commit that runs
+git log -p <that commit>..main                                      # read it: this is what production will apply
+make deploy COMMIT=<sha>                                            # the last commit you read
 ```
 
-Read before you push: the rules stop the key of the local cluster on `prod`, not a bad commit it would leave on `main`.
-To go back, revert on `main`, then deploy: `prod` is never rewritten.
+To go back, run `make deploy` with the former commit (none older than the first one with
+`clusters/prod/flux-system/source.yaml`).
+
+A commit, not a branch: whoever takes over the local cluster holds a key that
+[writes to the repository](local-cluster.md#the-access-of-flux-to-this-repository), and can't move the server. A
+protected branch did not stop it: with *Repository admin* in the bypass list of the rule, GitHub let that key through
+(tested on 2026-12-20).
 
 ## Create the server
 
@@ -133,20 +111,17 @@ kubectl --context museflow-prod get nodes
 
 ## Install Flux
 
-Production applies the branch `prod`, never `main`: the Flux of the local cluster holds a key that
-[writes to `main`](local-cluster.md#the-access-of-flux-to-this-repository).
+There is no `flux bootstrap`: the files of `clusters/prod/flux-system/` are in the repository instead, and the server
+follows [the commit you choose](#deploy). The repository is public, so the server reads it over HTTPS and holds **no key
+and no token to the repository**: whoever takes over the server can't change it.
 
-There is no `flux bootstrap`: it would commit to `prod`, which would then diverge from `main`. The files of
-`clusters/prod/flux-system/` are in the repository instead. The repository is public, so the server reads it over HTTPS
-and holds **no key and no token to the repository**: whoever takes over the server can't change it.
-
-`clusters/prod/flux-system/` must be merged, then [deployed](#deploy) to `prod`. From an up-to-date `main`, with `prod` on
-the same commit:
+From an up-to-date `main`:
 
 ```sh
 make sops-key CONTEXT=museflow-prod AGE_KEY=~/.config/sops/age/prod.txt
 kubectl --context museflow-prod apply --server-side -f clusters/prod/flux-system/gotk-components.yaml
 kubectl --context museflow-prod -n flux-system wait --for=condition=Available deployment --all --timeout=5m
+make deploy COMMIT=HEAD
 kubectl --context museflow-prod apply -f clusters/prod/flux-system/gotk-sync.yaml    # Flux takes over from here
 ```
 
