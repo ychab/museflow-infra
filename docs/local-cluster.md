@@ -62,7 +62,7 @@ flowchart LR
 ```
 
 The key writes to the whole repository: GitHub can't limit it to a path. Whoever takes over this cluster can thus change
-`main`, which production follows. Production itself holds a [read-only key](server.md#install-flux).
+`main`. Production follows the branch [`prod`](server.md#the-branch-prod), which this key can't move, and holds no key.
 
 To replace the key (token expired, or lost and
 deleted), create a token, delete the Secret, then run the command of `make bootstrap` with `BRANCH=main`:
