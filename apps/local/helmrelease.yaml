@@ -24,7 +24,7 @@ spec:
   values:
     image:
       # Written by Flux (image-automation.yaml), which finds the line by its marker
-      tag: main-751-2d7428e # {"$imagepolicy": "museflow:museflow:tag"}
+      tag: main-754-f2fbca3 # {"$imagepolicy": "museflow:museflow:tag"}
     host: api.museflow.localhost
     settings:
       S3_BUCKET: museflow-uploads-local
