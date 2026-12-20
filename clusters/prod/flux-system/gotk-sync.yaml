@@ -1,4 +1,4 @@
-# Written by hand, as production does not use `flux bootstrap`: see docs/server.md. Its source is source.yaml.
+# Written by hand, as production does not use `flux bootstrap`: see docs/server.md. Its source is set by `make deploy`.
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

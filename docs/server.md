@@ -60,8 +60,8 @@ git log -p "${running##*:}..$sha"    # read it: this is what production will app
 make deploy COMMIT="$sha"
 ```
 
-To go back, run `make deploy` with the full SHA of the former commit. It refuses a commit older than
-`clusters/prod/flux-system/source.yaml`, which would make the server follow a branch again.
+To go back, run `make deploy` with the full SHA of the former commit. It refuses a commit that
+declares a source of its own, such as one older than this way of deploying: the server would follow a branch again.
 
 A commit, not a branch: whoever takes over the local cluster holds a key that
 [writes to the repository](local-cluster.md#the-access-of-flux-to-this-repository), and can't move the server. A
@@ -117,7 +117,7 @@ There is no `flux bootstrap`: the files of `clusters/prod/flux-system/` are in t
 follows [the commit you choose](#deploy). The repository is public, so the server reads it over HTTPS and holds **no key
 and no token to the repository**: whoever takes over the server can't change it.
 
-From an up-to-date `main`:
+From an up-to-date `main`. Read what you apply first, `clusters/` and `infrastructure/`: all of it reaches production.
 
 ```sh
 make sops-key CONTEXT=museflow-prod AGE_KEY=~/.config/sops/age/prod.txt

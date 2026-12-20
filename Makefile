@@ -27,19 +27,30 @@ bootstrap: ## Print the Flux bootstrap command: it needs your GitHub token, so y
 	@echo "  --branch=$(BRANCH) --path=clusters/local --personal --read-write-key \\"
 	@echo "  --components-extra=image-reflector-controller,image-automation-controller"
 
-# A full SHA only, the one that was read: `HEAD` or `main` would take whatever was pushed last. The source comes from that
-# commit, not from the disk, and is applied only if it is this repository at this commit. Older commits have none.
+# What production reads: written here and never taken from the commit, and not applied by Flux, which would overwrite it
+define PROD_SOURCE
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: flux-system
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  ref:
+    commit: $(COMMIT)
+  url: https://github.com/ychab/museflow-infra
+endef
+export PROD_SOURCE
+
+# A full SHA only, the one that was read: `HEAD` or `main` would take whatever was pushed last. A commit that declares a
+# source of its own is refused, as Flux would follow it instead
 deploy: ## Point the server at one commit of main: `make deploy COMMIT=<full sha>`, SSH tunnel open
 	@echo "$(COMMIT)" | grep -Eqx '[0-9a-f]{40}' || { echo "usage: make deploy COMMIT=<full sha you read>"; exit 1; }
 	git fetch --quiet origin main
 	git merge-base --is-ancestor $(COMMIT) origin/main
-	source=$$(git show "$(COMMIT):clusters/prod/flux-system/source.yaml") && \
-		source=$$(printf '%s\n' "$$source" | sed "s/COMMIT_SHA/$(COMMIT)/") && \
-		read=$$(printf '%s\n' "$$source" | kubectl patch --local -f - --type merge -p '{}' \
-			-o jsonpath='{.kind} {.spec.url} {.spec.ref}') && \
-		{ test "$$read" = 'GitRepository https://github.com/ychab/museflow-infra {"commit":"$(COMMIT)"}' || \
-			{ echo "refused, source.yaml of this commit reads: $$read"; exit 1; }; } && \
-		printf '%s\n' "$$source" | kubectl --context $(PROD_CONTEXT) apply -f -
+	@! git grep -E '^kind: *(GitRepository|OCIRepository|Bucket)' $(COMMIT) -- clusters/prod infrastructure apps \
+		|| { echo "refused: this commit declares a source Flux would follow"; exit 1; }
+	printf '%s\n' "$$PROD_SOURCE" | kubectl --context $(PROD_CONTEXT) apply -f -
 
 status: ## Read-only view of Flux and of the pods
 	flux --context $(CONTEXT) get all -A
