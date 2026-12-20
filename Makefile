@@ -6,8 +6,9 @@ AGE_KEY   ?= $(HOME)/.config/sops/age/keys.txt
 BRANCH    ?= $(shell git branch --show-current)
 CONTEXT   ?= k3d-$(CLUSTER)
 KUBECTL   := kubectl --context $(CONTEXT)
+PROD_CONTEXT ?= museflow-prod
 
-.PHONY: tools cluster-up sops-key bootstrap status cluster-down
+.PHONY: tools cluster-up sops-key bootstrap deploy status cluster-down
 
 tools: ## Install the pinned CLI tools in ~/.local/bin
 	scripts/install-tools.sh
@@ -25,6 +26,14 @@ bootstrap: ## Print the Flux bootstrap command: it needs your GitHub token, so y
 	@echo "flux --context k3d-$(CLUSTER) bootstrap github --owner=ychab --repository=museflow-infra \\"
 	@echo "  --branch=$(BRANCH) --path=clusters/local --personal --read-write-key \\"
 	@echo "  --components-extra=image-reflector-controller,image-automation-controller"
+
+# The full SHA, checked before anything is applied: an empty one would make Flux follow a branch
+deploy: ## Point the server at one commit of main: `make deploy COMMIT=<sha>`, SSH tunnel open
+	@test -n "$(COMMIT)" || { echo "usage: make deploy COMMIT=<sha>"; exit 1; }
+	git fetch --quiet origin main
+	sha=$$(git rev-parse --verify "$(COMMIT)^{commit}") && \
+		{ git merge-base --is-ancestor $$sha origin/main || { echo "$$sha is not on origin/main"; exit 1; }; } && \
+		sed "s/COMMIT_SHA/$$sha/" clusters/prod/flux-system/source.yaml | kubectl --context $(PROD_CONTEXT) apply -f -
 
 status: ## Read-only view of Flux and of the pods
 	flux --context $(CONTEXT) get all -A

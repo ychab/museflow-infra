@@ -1,16 +1,4 @@
-# Written by hand, as production does not use `flux bootstrap`: see docs/server.md. It reads the public repository over
-# HTTPS, without any key, and only the protected branch `prod`.
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: GitRepository
-metadata:
-  name: flux-system
-  namespace: flux-system
-spec:
-  interval: 1m0s
-  ref:
-    branch: prod
-  url: https://github.com/ychab/museflow-infra
+# Written by hand, as production does not use `flux bootstrap`: see docs/server.md. Its source is source.yaml.
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
