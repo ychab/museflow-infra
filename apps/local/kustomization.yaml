@@ -4,4 +4,3 @@ resources:
   - namespace.yaml
   - museflow-app.sops.yaml
   - helmrelease.yaml
-  - image-automation.yaml

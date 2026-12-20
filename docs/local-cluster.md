@@ -155,25 +155,9 @@ Measured on the local cluster at rest: the API about 130 Mi, each worker 220 Mi,
 
 ### New images
 
-```mermaid
-flowchart LR
-  ci["CI of MuseFlow: main-run-sha"] --> registry[("ghcr.io")]
-  registry -- "read every 5 min" --> policy["ImagePolicy: highest run"]
-  policy --> automation["ImageUpdateAutomation"]
-  automation -- "commits the tag in apps/local/helmrelease.yaml" --> repo[("museflow-infra, main")]
-  repo --> upgrade["helm upgrade"]
-```
-
-`apps/local/image-automation.yaml` holds the three resources. `flux --context k3d-museflow-local get images all -A`
-shows the tag chosen and the state of the automation; `git log --author=Flux -- apps/local/helmrelease.yaml`, its
-commits. A build replaced by a newer one before Flux reads the registry is never deployed. Production has no such automation: its image
-will be a release, written by hand.
-
-- **Pull before you push**: Flux commits to `main` too.
-- **To go back to an older image**, suspend the automation, or it writes the newest tag again:
-  `flux --context k3d-museflow-local -n museflow suspend image update museflow`. Then commit the older tag on `main`. Once
-  a fixed build is published, run the same command with `resume`: nothing else ends the suspension.
-- **An image with a new schema** fails its migration and the old pods keep running: see "The schema" above.
+Until `make update-image` (#34), the tag of `apps/local/helmrelease.yaml` is written by hand: a `main-<run>-<sha>` build
+of MuseFlow, committed on `main`. Production's image will be a release, written by hand too. An image with a new schema
+fails its migration and the old pods keep running: see "The schema" above.
 
 ## Workloads shipped by K3s (namespace `kube-system`)
 
@@ -214,9 +198,6 @@ metrics-server stays, for about 20 Mi: `kubectl top` is how the node is sized.
 
   A change in `clusters/local/` is not applied meanwhile: do it with
   `kubectl --context k3d-museflow-local apply -f clusters/local/<file>.yaml`.
-
-  The image automation follows the same branch: it may commit a new tag there. Suspend it if it gets in the way,
-  and resume it after the test ([New images](#new-images)).
 
   Once the test is over, patch the `GitRepository` with `"branch":"main"`, then `flux --context k3d-museflow-local resume kustomization flux-system`.
 - When the cluster can't resolve names (Flux: `lookup github.com ... server misbehaving`), restart the node:
