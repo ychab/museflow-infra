@@ -1,6 +1,6 @@
 # The server, step by step
 
-One Hetzner Cloud server, created by OpenTofu (`tofu/`), that Flux then fills from `clusters/prod`. Every command here
+One Hetzner Cloud server, created by OpenTofu (`tofu/`), that Flux then fills from `clusters/prod`, on the branch `prod`. Every command here
 is run by you: they spend money or touch the server.
 
 ```mermaid
@@ -9,8 +9,8 @@ flowchart LR
   you -. "state" .-> r2[("R2: museflow-tofu-state")]
   hz -- "cloud-init, first boot" --> k3s["SSH by key, security updates, K3s"]
   you -- "SSH tunnel, then kubectl" --> k3s
-  you -- "flux bootstrap" --> k3s
-  repo[("GitHub, main")] -- "read only" --> k3s
+  you -- "install Flux, by hand" --> k3s
+  repo[("GitHub, branch prod")] -- "read over HTTPS" --> k3s
   you -- "A record, by hand" --> ovh[("OVH DNS")]
 ```
 
@@ -83,23 +83,22 @@ kubectl --context museflow-prod get nodes
 
 ## Install Flux
 
-**Open point, to settle before the first install:** production applies `main`, and the Flux of the local cluster holds a
-key that [writes to `main`](local-cluster.md#the-access-of-flux-to-this-repository). Whoever takes over the local cluster
-would take over production.
+Production applies the branch `prod`, never `main`: the Flux of the local cluster holds a key that
+[writes to `main`](local-cluster.md#the-access-of-flux-to-this-repository). Create
+[the branch and its rules](#the-branch-prod) first.
 
-Once `clusters/prod` is on `main`. The GitHub token is the same kind as for the
-[local cluster](local-cluster.md#from-an-empty-machine-to-the-cluster).
+There is no `flux bootstrap`: it would commit to `prod`, which would then diverge from `main`. The files of
+`clusters/prod/flux-system/` are in the repository instead. The repository is public, so the server reads it over HTTPS
+and holds **no key and no token**: whoever takes over the server can't change it.
+
+From an up-to-date `main`, with `prod` on the same commit:
 
 ```sh
 make sops-key CONTEXT=museflow-prod AGE_KEY=~/.config/sops/age/prod.txt
-read -rs GITHUB_TOKEN && export GITHUB_TOKEN
-flux --context museflow-prod bootstrap github --owner=ychab --repository=museflow-infra \
-  --branch=main --path=clusters/prod --personal
-git pull    # the bootstrap committed clusters/prod/flux-system
+kubectl --context museflow-prod apply --server-side -f clusters/prod/flux-system/gotk-components.yaml
+kubectl --context museflow-prod -n flux-system wait --for=condition=Available deployment --all --timeout=5m
+kubectl --context museflow-prod apply -f clusters/prod/flux-system/gotk-sync.yaml    # Flux takes over from here
 ```
-
-No `--read-write-key` and no image controller: **production only reads this repository**, so whoever takes over the
-server can't change it.
 
 Then, once, recreate the pods K3s started before Flux, for their
 [limits](local-cluster.md#workloads-shipped-by-k3s-namespace-kube-system), and check:
@@ -110,6 +109,53 @@ kubectl --context museflow-prod -n kube-system delete pod -l svccontroller.k3s.c
 flux --context museflow-prod get kustomizations    # all Ready
 kubectl --context museflow-prod get pods -A
 ```
+
+## The branch `prod`
+
+```mermaid
+flowchart LR
+  others["PRs, Renovate, Flux of the local cluster"] --> main[("main")]
+  main -- "you: git push origin main:prod" --> prod[("prod")]
+  prod -- "read over HTTPS" --> server["Flux of the server"]
+```
+
+Only an administrator of the repository can move `prod`. Once:
+
+1. `git pull` on `main`, then `git push origin main:prod`: it creates the branch.
+2. On GitHub, *Settings → Rules → Rulesets*, open `main: no rewrite, no deletion` and add `prod` to its target branches.
+   Its bypass list stays empty.
+3. *New branch ruleset*: name `prod: admins only`, *Enforcement status* **Active**, target the branch `prod`, rules
+   **Restrict creations** and **Restrict updates** only. In the bypass list, add **Repository admin**, never
+   **Deploy keys**.
+4. Check that the key of the local cluster is refused. This pushes a commit on top of `prod` with that key:
+
+   ```sh
+   (
+     key=$(mktemp) && trap 'rm -f "$key"' EXIT
+     kubectl --context k3d-museflow-local -n flux-system get secret flux-system -o jsonpath='{.data.identity}' \
+       | base64 -d > "$key"
+     commit=$(git commit-tree 'origin/prod^{tree}' -p origin/prod -m 'test: must be refused')
+     GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o IdentityAgent=none" \
+       git push git@github.com:ychab/museflow-infra.git "$commit:refs/heads/prod"
+   )
+   ```
+
+   Expected: `remote rejected`, with a rule violation. If the push goes through, the rule is wrong: fix it, then remove
+   the test commit (`git push --force origin origin/prod:prod`, after taking `prod` out of the first ruleset for that
+   one push).
+
+## Deploy
+
+A merge changes nothing in production until you move `prod`:
+
+```sh
+git switch main && git pull
+git log -p origin/prod..main    # read it: this is what production will apply
+git push origin main:prod
+```
+
+Read before you push: the rules stop the key of the local cluster on `prod`, not a bad commit it would leave on `main`.
+To go back, revert on `main`, then deploy: `prod` is never rewritten.
 
 ## The DNS record
 
