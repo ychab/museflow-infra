@@ -89,8 +89,8 @@ configuration exists.
 3. Read the permissions it asks before you accept: it writes the content and the PRs of the repository, and the
    workflow files, to update the actions. The app is trusted like a collaborator with write access: it can push
    to `main` and change a workflow, as the rule on `main` forbids only a force push and a deletion. What it cannot reach
-   is `prod` ([its rules](server.md#the-branch-prod)), or a secret, as the repository holds none: a workflow gets the `GITHUB_TOKEN` only. Its commits show in the history,
-   and the CI checks them.
+   is `prod` ([its rules](server.md#the-branch-prod)), or a secret, as the repository
+   holds none: a workflow gets the `GITHUB_TOKEN` only. Its commits show in the history, and the CI checks them.
 4. It creates the *Dependency Dashboard* issue within minutes. The PRs come on Friday after 6 pm; to open one at once, tick its
    checkbox in the issue.
 
