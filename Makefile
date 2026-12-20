@@ -27,13 +27,19 @@ bootstrap: ## Print the Flux bootstrap command: it needs your GitHub token, so y
 	@echo "  --branch=$(BRANCH) --path=clusters/local --personal --read-write-key \\"
 	@echo "  --components-extra=image-reflector-controller,image-automation-controller"
 
-# The full SHA, checked before anything is applied: an empty one would make Flux follow a branch
-deploy: ## Point the server at one commit of main: `make deploy COMMIT=<sha>`, SSH tunnel open
-	@test -n "$(COMMIT)" || { echo "usage: make deploy COMMIT=<sha>"; exit 1; }
+# A full SHA only, the one that was read: `HEAD` or `main` would take whatever was pushed last. The source comes from that
+# commit, not from the disk, and is applied only if it is this repository at this commit. Older commits have none.
+deploy: ## Point the server at one commit of main: `make deploy COMMIT=<full sha>`, SSH tunnel open
+	@echo "$(COMMIT)" | grep -Eqx '[0-9a-f]{40}' || { echo "usage: make deploy COMMIT=<full sha you read>"; exit 1; }
 	git fetch --quiet origin main
-	sha=$$(git rev-parse --verify "$(COMMIT)^{commit}") && \
-		{ git merge-base --is-ancestor $$sha origin/main || { echo "$$sha is not on origin/main"; exit 1; }; } && \
-		sed "s/COMMIT_SHA/$$sha/" clusters/prod/flux-system/source.yaml | kubectl --context $(PROD_CONTEXT) apply -f -
+	git merge-base --is-ancestor $(COMMIT) origin/main
+	source=$$(git show "$(COMMIT):clusters/prod/flux-system/source.yaml") && \
+		source=$$(printf '%s\n' "$$source" | sed "s/COMMIT_SHA/$(COMMIT)/") && \
+		read=$$(printf '%s\n' "$$source" | kubectl patch --local -f - --type merge -p '{}' \
+			-o jsonpath='{.kind} {.spec.url} {.spec.ref}') && \
+		{ test "$$read" = 'GitRepository https://github.com/ychab/museflow-infra {"commit":"$(COMMIT)"}' || \
+			{ echo "refused, source.yaml of this commit reads: $$read"; exit 1; }; } && \
+		printf '%s\n' "$$source" | kubectl --context $(PROD_CONTEXT) apply -f -
 
 status: ## Read-only view of Flux and of the pods
 	flux --context $(CONTEXT) get all -A
