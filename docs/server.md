@@ -63,10 +63,8 @@ make deploy COMMIT="$sha"
 To go back, run `make deploy` with the full SHA of the former commit. It refuses a commit that
 declares a source of its own, such as one older than this way of deploying: the server would follow a branch again.
 
-A commit, not a branch: whoever takes over the local cluster holds a key that
-[writes to the repository](local-cluster.md#the-access-of-flux-to-this-repository), and can't move the server. A
-protected branch did not stop it: with *Repository admin* in the bypass list of the rule, GitHub let that key through
-(tested on 2026-12-20).
+A commit, not a branch: `main` receives commits nobody read (those of [Renovate](updates.md)), and Renovate, which
+writes to the repository, can't move the server.
 
 ## Create the server
 

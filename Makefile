@@ -3,12 +3,11 @@ CLUSTER   ?= museflow-local
 # Renovate bumps K3S_IMAGE (renovate.json reads this line); gates.sh takes the Kubernetes version from it
 K3S_IMAGE ?= rancher/k3s:v1.37.3-k3s1
 AGE_KEY   ?= $(HOME)/.config/sops/age/keys.txt
-BRANCH    ?= $(shell git branch --show-current)
 CONTEXT   ?= k3d-$(CLUSTER)
 KUBECTL   := kubectl --context $(CONTEXT)
 PROD_CONTEXT ?= museflow-prod
 
-.PHONY: tools cluster-up sops-key bootstrap deploy status cluster-down
+.PHONY: tools cluster-up sops-key bootstrap update-image deploy status cluster-down
 
 tools: ## Install the pinned CLI tools in ~/.local/bin
 	scripts/install-tools.sh
@@ -21,11 +20,14 @@ sops-key: ## Give the cluster the age private key (never committed)
 	$(KUBECTL) create namespace flux-system --dry-run=client -o yaml | $(KUBECTL) apply -f -
 	$(KUBECTL) -n flux-system create secret generic sops-age --from-file=age.agekey=$(AGE_KEY)
 
-bootstrap: ## Print the Flux bootstrap command: it needs your GitHub token, so you run it
-	@echo "export GITHUB_TOKEN=<fine-grained token>   # then:"
-	@echo "flux --context k3d-$(CLUSTER) bootstrap github --owner=ychab --repository=museflow-infra \\"
-	@echo "  --branch=$(BRANCH) --path=clusters/local --personal --read-write-key \\"
-	@echo "  --components-extra=image-reflector-controller,image-automation-controller"
+# The local context whatever CONTEXT says: the server gets its own source (docs/server.md)
+bootstrap: ## Install Flux on the local cluster: it follows `main` of the public repository, without a key
+	kubectl --context k3d-$(CLUSTER) apply --server-side -f clusters/local/flux-system/gotk-components.yaml
+	kubectl --context k3d-$(CLUSTER) -n flux-system wait --for=condition=Available deployment --all --timeout=5m
+	kubectl --context k3d-$(CLUSTER) apply -f clusters/local/flux-system/gotk-sync.yaml
+
+update-image: ## Write the newest build of MuseFlow in the local release: then commit and push
+	scripts/update-image.sh
 
 # What production reads: written here and never taken from the commit, and not applied by Flux, which would overwrite it
 define PROD_SOURCE

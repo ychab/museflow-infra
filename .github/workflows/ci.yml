@@ -1,6 +1,6 @@
 name: CI
 
-# The gates of /pre-pr without the cluster one, on what reaches GitHub without them: the commits of Flux on `main`, a PR
+# The gates of /pre-pr without the cluster one, on what reaches GitHub without them: a direct push to `main`, a PR
 # opened from the web. It warns and blocks nothing: see docs/pre-pr.md. No secret here: anyone can open a PR.
 on:
   push:

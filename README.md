@@ -5,7 +5,7 @@ repository holds is what runs.
 
 ```
  museflow (app repo) ── CI ──► ghcr.io image
-                                     │ on the local cluster, Flux commits the new tag here
+                                     │ on the local cluster, `make update-image` writes the new tag here
                                      ▼
  museflow-infra (this repo) ◄── Flux ── K3s on one Hetzner server
    tofu/      the server and its firewall (OpenTofu)
