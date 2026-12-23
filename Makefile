@@ -22,7 +22,7 @@ sops-key: ## Give the cluster the age private key (never committed)
 
 # The local context whatever CONTEXT says: the server gets its own source (docs/server.md)
 bootstrap: ## Install Flux on the local cluster: it follows `main` of the public repository, without a key
-	kubectl --context k3d-$(CLUSTER) apply --server-side -f clusters/local/flux-system/gotk-components.yaml
+	kubectl --context k3d-$(CLUSTER) apply --server-side --force-conflicts -f clusters/local/flux-system/gotk-components.yaml
 	kubectl --context k3d-$(CLUSTER) -n flux-system wait --for=condition=Available deployment --all --timeout=5m
 	kubectl --context k3d-$(CLUSTER) apply -f clusters/local/flux-system/gotk-sync.yaml
 

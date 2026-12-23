@@ -32,7 +32,7 @@ flowchart LR
 
 ## From an empty machine to the cluster
 
-Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md) and a [restore](backup.md#restore)), and `~/.local/bin` in your `PATH`.
+Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md), a [restore](backup.md#restore) and [`make update-image`](#new-images)), and `~/.local/bin` in your `PATH`.
 
 1. `make tools` installs the pinned CLIs (`tools.versions`: URL and sha256 for each; a mismatch stops the install). A new version comes in a PR of
    Renovate: [Automatic updates](updates.md).
@@ -135,8 +135,9 @@ Measured on the local cluster at rest: the API about 130 Mi, each worker 220 Mi,
 ### New images
 
 ```sh
+git switch main && git pull    # Flux follows main
 make update-image    # writes the newest main-<run>-<sha> build of MuseFlow in apps/local/helmrelease.yaml
-git commit -am "chore: deploy <new tag> on the local cluster" && git push    # on main, which Flux follows
+git commit -m "chore: deploy a new build on the local cluster" apps/local/helmrelease.yaml && git push
 ```
 
 The command reads the tags of `ghcr.io/ychab/museflow`, takes the highest run and prints the old and the new tag; it
