@@ -13,6 +13,8 @@ flowchart TD
   docs & manifest & security --> fixes["one report, fixes, gates again"]
   fixes --> marker["HEAD marked as validated"]
   marker --> pr["gh pr create"]
+  pr -- "text only, CI green" --> agent(["the agent merges"])
+  pr -- "everything else" --> user(["you run the proof if the change is sensitive, then you merge"])
   hook{{"hook: refuses a PR from any other HEAD"}} -.-> pr
 ```
 

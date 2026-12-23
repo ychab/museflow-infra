@@ -64,10 +64,15 @@ what it reviewed.
 2. Push, then `gh pr create --base <base without origin/>`, in a call of its own. The body:
    - `Closes #N` (or `Part of #N` and where it stands);
    - `## What changes`: the decisions, as a reader of the diff needs them, not a list of files;
+   - `## Proof`, when the change is sensitive (`AGENTS.md`, *Who merges*): in plain words, the worst case, the way back
+     and what is not tested; then 1 to 3 commands for the user, read-only, each with its `--context`, what it shows and
+     the output to expect. Never a command that prints a secret: its output is pasted in the session. A proof that only
+     exists in production is run after `make deploy`: say so, and the issue stays open until then (`Part of #N`);
    - `## Checks`: the gates passed, then one table row per reviewer run: reviewer, verdict, findings (fixed), tokens,
      duration; then what changed after the reviews;
    - the attribution line the session gives.
 
-Once the PR is open, a change is a new commit on top, never a force push. The user merges.
+Once the PR is open, a change is a new commit on top, never a force push. `AGENTS.md` (*Who merges*) says who
+merges: you, once `gh pr checks --watch` is green, or the user, whom you give the commands of the proof in the session.
 
 Never a secret nor real user data in a PR, a commit or a report.
