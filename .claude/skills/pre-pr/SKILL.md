@@ -1,10 +1,10 @@
 ---
 name: pre-pr
-description: Runs the local gates (shellcheck, SOPS encryption, secret scan, manifest schemas, dry-run on k3d) and the reviewer subagents the diff calls for, fixes what they find, then opens the PR. Use before every PR; a hook refuses `gh pr create` from a HEAD it did not validate.
+description: Runs the local gates (shellcheck, SOPS encryption, secret scan, manifest schemas, dry-run on k3d) and the reviewer subagents the diff calls for, fixes what they find, then opens the PR, and merges it when it is text only. Use before every PR; a hook refuses `gh pr create` from a HEAD it did not validate.
 argument-hint: "[issue number]"
 ---
 
-Take the change from "the manifests are written" to "the PR is open", with the checks no one may forget. You are the
+Take the change from "the manifests are written" to "the PR is open", or merged when it is text only, with the checks no one may forget. You are the
 author: you run this inline, keeping the context of the ticket, and the reviewers run apart, without it.
 
 The issue: $ARGUMENTS (if empty, take it from the branch or the conversation).
@@ -65,14 +65,23 @@ what it reviewed.
    - `Closes #N` (or `Part of #N` and where it stands);
    - `## What changes`: the decisions, as a reader of the diff needs them, not a list of files;
    - `## Proof`, when the change is sensitive (`AGENTS.md`, *Who merges*): in plain words, the worst case, the way back
-     and what is not tested; then 1 to 3 commands for the user, read-only, each with its `--context`, what it shows and
-     the output to expect. Never a command that prints a secret: its output is pasted in the session. A proof that only
-     exists in production is run after `make deploy`: say so, and the issue stays open until then (`Part of #N`);
+     and what is not tested; then 1 to 3 read-only commands for the user, each with what it shows, the output to expect,
+     and its `--context` when it reaches a cluster. Never one that prints a secret: its output is pasted in the session.
+     The local cluster follows `main`: say how to apply the branch on it first, then go back to `main`
+     (`docs/local-cluster.md`, *Known gaps*), or the commands show the state before the change. A proof that only exists
+     in production is run after `make deploy`: say so, and the issue stays open until then (`Part of #N`);
    - `## Checks`: the gates passed, then one table row per reviewer run: reviewer, verdict, findings (fixed), tokens,
      duration; then what changed after the reviews;
    - the attribution line the session gives.
 
-Once the PR is open, a change is a new commit on top, never a force push. `AGENTS.md` (*Who merges*) says who
-merges: you, once `gh pr checks --watch` is green, or the user, whom you give the commands of the proof in the session.
+Once the PR is open, a change is a new commit on top, never a force push.
+
+## 5. The merge
+
+`AGENTS.md` (*Who merges*) says who merges. The user: give them the commands of the proof in the session, if there is
+one, and stop there. You, for a text-only PR:
+1. `gh pr checks --watch` is green; "no checks reported" means not started yet, so run it again.
+2. The HEAD is still the one marked as validated, and the PR still text only. Otherwise, back to step 1 of this skill.
+3. `gh pr merge --rebase --match-head-commit <sha of the marker>`.
 
 Never a secret nor real user data in a PR, a commit or a report.
