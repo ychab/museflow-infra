@@ -24,7 +24,7 @@ spec:
   values:
     image:
       # Written by `make update-image`: a build of `main` of MuseFlow
-      tag: main-754-f2fbca3
+      tag: main-788-83d83ee
     host: api.museflow.localhost
     settings:
       S3_BUCKET: museflow-uploads-local
