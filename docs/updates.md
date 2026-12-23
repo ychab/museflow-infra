@@ -75,7 +75,7 @@ The `/pre-pr` hook watches `gh pr create` only: a PR of the bot never goes throu
   ```
 
   With the version unchanged, these commands give the files in the repository, byte for byte. Apply the local one
-  with `kubectl --context k3d-museflow-local apply -f clusters/local/flux-system/gotk-components.yaml`, as a change in
+  with `kubectl --context k3d-museflow-local apply --server-side --force-conflicts -f clusters/local/flux-system/gotk-components.yaml`, as a change in
   `clusters/local/` is ([Known gaps](local-cluster.md#known-gaps)).
 
 ## Install Renovate on the repository

@@ -44,7 +44,7 @@ A merge changes nothing in production: the server applies **one commit**, the on
 
 ```mermaid
 flowchart LR
-  others["PRs, Renovate, Flux of the local cluster"] --> main[("main")]
+  others["PRs, Renovate, the image tag of the local cluster"] --> main[("main")]
   main -- "read over HTTPS" --> server["Flux of the server"]
   you([You]) -- "make deploy COMMIT=sha, through the SSH tunnel" --> server
 ```
