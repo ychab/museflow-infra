@@ -5,7 +5,7 @@ The local cluster is where every change is validated before it reaches `clusters
 ```mermaid
 flowchart LR
   dev([You]) -- "git push" --> repo[("GitHub: museflow-infra")]
-  repo -- "Flux pulls every ~1 min" --> flux
+  repo -- "Flux pulls every ~1 min, HTTPS, no key" --> flux
   subgraph k3d["k3d cluster (K3s in Docker)"]
     flux["Flux controllers"] -- "applies" --> cm["cert-manager + ClusterIssuer selfsigned"]
     flux -- "applies" --> cnpg["CloudNativePG operator"]
@@ -41,10 +41,7 @@ Requirements: Docker, `make`, `curl`, `git`, `jq` (for the [gates](pre-pr.md) an
    Put the public key (`age1...`) in `.sops.yaml`. Restoring a lost key from the backup is the same file at the same path.
 3. `make cluster-up` creates the k3d cluster (ingress on `localhost:8080` and `:8443`).
 4. `make sops-key` gives the cluster the private key as the `sops-age` Secret.
-5. `make bootstrap` prints the Flux bootstrap command. It uses a GitHub fine-grained token limited to this repository
-   (`Contents` and `Administration`, read and write), so you run it yourself after `export GITHUB_TOKEN=...`.
-   **Store the token and its expiry date in a password manager at once**: GitHub shows it only once, and the deploy key
-   of Flux [depends on it](#the-access-of-flux-to-this-repository).
+5. `make bootstrap` installs Flux from `clusters/local/flux-system/`, then points it at `main` of this repository.
 6. `make status` shows Flux and the pods. Every Kustomization should be `Ready`.
 7. Recreate the pods K3s started before Flux, for their [limits](#workloads-shipped-by-k3s-namespace-kube-system).
 
@@ -54,26 +51,8 @@ From then on, a commit on the tracked branch is applied within about a minute (u
 
 ## The access of Flux to this repository
 
-```mermaid
-flowchart LR
-  token["GitHub token (yours)"] -- "flux bootstrap creates" --> key["deploy key, read and write"]
-  key -- "Secret flux-system" --> flux["Flux: reads git, commits the image tags"]
-  token -. "expired or deleted: the key stops working" .-> key
-```
-
-The key writes to the whole repository: GitHub can't limit it to a path. Whoever takes over this cluster can thus change
-`main`. Production applies [one commit chosen by hand](server.md#deploy), which this key can't change, and holds no
-key to the repository.
-
-To replace the key (token expired, or lost and
-deleted), create a token, delete the Secret, then run the command of `make bootstrap` with `BRANCH=main`:
-
-```sh
-kubectl --context k3d-museflow-local -n flux-system delete secret flux-system
-```
-
-Without the delete, the bootstrap keeps the old key. It may end with `secrets "flux-system" not found`, a status older
-than the new Secret: `flux --context k3d-museflow-local reconcile source git flux-system` tells if the key works.
+The repository is public: Flux reads it over HTTPS and holds **no key and no token**, as on
+[the server](server.md#install-flux). Nothing in the cluster writes to git, so whoever takes it over can't change `main`.
 
 ## Working with secrets
 
@@ -155,9 +134,14 @@ Measured on the local cluster at rest: the API about 130 Mi, each worker 220 Mi,
 
 ### New images
 
-Until `make update-image` (#34), the tag of `apps/local/helmrelease.yaml` is written by hand: a `main-<run>-<sha>` build
-of MuseFlow, committed on `main`. Production's image will be a release, written by hand too. An image with a new schema
-fails its migration and the old pods keep running: see "The schema" above.
+```sh
+make update-image    # writes the newest main-<run>-<sha> build of MuseFlow in apps/local/helmrelease.yaml
+git commit -am "chore: deploy <new tag> on the local cluster" && git push    # on main, which Flux follows
+```
+
+The command reads the tags of `ghcr.io/ychab/museflow`, takes the highest run and prints the old and the new tag; it
+commits nothing. Production's image will be a release, written by hand. An image with a new schema fails its migration
+and the old pods keep running: see "The schema" above.
 
 ## Workloads shipped by K3s (namespace `kube-system`)
 

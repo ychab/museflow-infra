@@ -42,14 +42,14 @@ the local cluster does, as described in [Local cluster](local-cluster.md#known-g
 ## In the CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the same script on every PR and every push to `main`, for what skips
-`/pre-pr`: the commits of Flux, a PR opened from the web. It runs `gates.sh --ci <base>`, a mode refused outside GitHub
+`/pre-pr`: a direct push (the image tag of the local cluster), a PR opened from the web. It runs `gates.sh --ci <base>`, a mode refused outside GitHub
 Actions. On a PR, it checks the branch merged into its base, since the base of the PR; on a push, the commits since the
 one `main` was at before.
 
 - The `cluster` gate does not run: it would need a cluster, and the age key on GitHub. A green check says nothing of
   what the cluster accepts.
-- The check warns and blocks nothing: required on `main`, it would refuse the commits of Flux. GitHub emails a failure
-  to the account that pushed: for Flux, the account that added its deploy key, under which GitHub records its pushes.
+- The check warns and blocks nothing: required on `main`, it would refuse a direct push. GitHub emails a failure to the
+  account that pushed.
 - It comes after the push: a secret it finds is already public, so it is rotated, not only removed.
 - Each push is checked on its own: a green check does not mean the red one before it was fixed.
 - `manifests` downloads its schemas: if the log shows a network error, run the job again.

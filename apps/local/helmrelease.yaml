@@ -23,8 +23,8 @@ spec:
     strategy: {name: RetryOnFailure, retryInterval: 2m}
   values:
     image:
-      # Written by Flux (image-automation.yaml), which finds the line by its marker
-      tag: main-754-f2fbca3 # {"$imagepolicy": "museflow:museflow:tag"}
+      # Written by `make update-image`: a build of `main` of MuseFlow
+      tag: main-754-f2fbca3
     host: api.museflow.localhost
     settings:
       S3_BUCKET: museflow-uploads-local
