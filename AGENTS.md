@@ -19,11 +19,13 @@ Claude Code reads this file natively: never add a `CLAUDE.md`.
   did not validate. How it works: `docs/pre-pr.md`.
 
 ## Who merges
-- **Text only** (a page of `docs/`, the `README.md`, a comment, a wording) or a dashboard: the agent merges its own PR
-  once the gates, the reviewers and the CI are green, and says so in one line.
+- **Text only** (a page of `docs/`, the `README.md`, a comment no tool reads): the agent merges its own PR once the
+  gates, the reviewers and the CI are green, and says so in one line. Never text only: a command or a security
+  instruction in a page, a text that says who merges, describes the gates or accepts a risk, `.claude/`, this file.
+  *Why:* these commands run with the rights of production, and an agent does not loosen its own guards.
 - **Everything else, or in doubt**: the user merges, never the agent. When the change is sensitive (access, network,
   secrets, data, backups, cost, anything irreversible), the user first runs the proof given by the PR and pastes its
-  output; the agent says whether it holds. Without a command that can prove it, the agent asks a plain, guided question.
-  *Why:* a protection seen working on the cluster proves more than a diff that looks right.
-- `.claude/` and this file are never "text only": an agent does not loosen its own guards.
-- A new version follows the table of `docs/updates.md`.
+  output; the agent says whether it holds. When no command can prove it, or only in production, after the merge and the
+  deploy, the agent asks a plain, guided question before the merge. *Why:* a protection seen working on the cluster
+  proves more than a diff that looks right.
+- A PR of Renovate follows the table of `docs/updates.md`; a version changed by hand is merged by the user.

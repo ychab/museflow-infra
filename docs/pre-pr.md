@@ -18,6 +18,8 @@ flowchart TD
   hook{{"hook: refuses a PR from any other HEAD"}} -.-> pr
 ```
 
+What counts as text only or sensitive, and what the proof is: *Who merges*, in `AGENTS.md`.
+
 ## The gates
 
 | Gate | What it checks |
