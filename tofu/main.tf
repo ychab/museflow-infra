@@ -6,7 +6,7 @@ locals {
 
   # The sha256 of install.sh of each K3s version: it runs as root. A new version without its line stops the `plan`
   k3s_install_sha256 = {
-    "v1.37.3+k3s1" = "ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b"
+    "v1.37.4+k3s1" = "ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b"
   }
 }
 
