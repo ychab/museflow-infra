@@ -12,7 +12,7 @@
 # renovate: datasource=github-releases depName=k3d-io/k3d
 k3d      5.9.0   https://github.com/k3d-io/k3d/releases/download/v{version}/k3d-linux-amd64                    06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  -  https://github.com/k3d-io/k3d/releases/download/v{version}/checksums.txt
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-kubectl  1.37.3  https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl                                  9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c  -  https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl.sha256
+kubectl  1.38.0  https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl                                  9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c  -  https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl.sha256
 # renovate: datasource=github-releases depName=fluxcd/flux2
 flux     2.10.2  https://github.com/fluxcd/flux2/releases/download/v{version}/flux_{version}_linux_amd64.tar.gz bb8d4e122bbd22224ecbbd519e0ef65d74e2468410f4293ad56926d1db769544  flux  https://github.com/fluxcd/flux2/releases/download/v{version}/flux_{version}_checksums.txt
 # renovate: datasource=github-releases depName=getsops/sops
